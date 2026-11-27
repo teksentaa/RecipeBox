@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recipe Box</title>
+<meta name="theme-color" content="#9c3b22">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recipe Box">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f1,#16110d);--ink:light-dark(#2a1d15,#f1e8df);--mut:light-dark(#6e5d50,#b4a395);--acc:light-dark(#9c3b22,#f0957a);--accbg:light-dark(#f6e6dc,#3a2219);--herb:light-dark(#4d6b35,#a9cf8a);--herbbg:light-dark(#e8efdd,#24301b);--gold:#e0a526;--card:light-dark(#fff,#211913);--line:light-dark(#e8ddd2,#3b2e24);--red:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:21px}h2{font-size:28px;margin-bottom:6px}h3{font-size:19px;margin-bottom:6px}h4{font-size:16px;margin:16px 0 4px;color:var(--acc)}
+header{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;border-bottom:1px solid var(--line)}
+main{max-width:680px;margin:0 auto;padding:18px}
+.view{display:none}.view.on{display:block}
+.lead{color:var(--mut);margin:0 0 16px}
+nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;min-height:56px}
+nav a.on{color:var(--acc)}nav svg{width:22px;height:22px}
+.badge{position:absolute;top:5px;left:calc(50% + 6px);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--acc);color:var(--bg);font-size:12px;line-height:19px;text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font:600 16px Figtree,sans-serif;min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--acc);background:var(--acc);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.alt{background:transparent;color:var(--acc)}.btn.del{background:transparent;color:var(--red);border-color:var(--red)}
+.btn.herb{background:var(--herb);border-color:var(--herb);color:var(--bg)}
+.btn.sm{min-height:40px;padding:0 14px;font-size:15px}.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.status{display:flex;gap:10px;align-items:center;color:var(--mut);margin:12px 0}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc);border-top-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{width:100%;font:16px Figtree,sans-serif;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-height:46px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none;margin:0}
+textarea{min-height:90px;line-height:1.45}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px;margin:12px 0}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px;align-items:end}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 0}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--accbg);color:var(--acc);white-space:nowrap}
+.chip.herb{background:var(--herbbg);color:var(--herb)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:38px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:none;color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:8px}.tools select{width:auto}
+.rcard{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;padding:12px 0;cursor:pointer}
+.thumb{flex:none;width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--accbg);display:flex;align-items:center;justify-content:center;color:var(--acc);font:600 26px Fraunces,serif}
+.rcard b{display:block;font-size:17px;line-height:1.3}.sub{font-size:14px;color:var(--mut);display:block;margin-top:3px}
+.stars{color:var(--gold);letter-spacing:1px;white-space:nowrap}.stars .off{color:var(--line)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.note{background:var(--accbg);border-radius:12px;padding:12px 14px;font-size:15px;margin:12px 0}
+.note.herb{background:var(--herbbg)}
+.warn{color:var(--red);font-size:15px}
+.dtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-6px 0 10px}
+.back{color:var(--acc);font-weight:700;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.gal{position:relative;border-radius:18px;overflow:hidden;background:var(--accbg)}
+.galmain{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/3;max-height:min(58vh,460px);width:100%}
+.galmain::-webkit-scrollbar{display:none}.galmain:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.galmain figure{flex:0 0 100%;min-width:0;margin:0;scroll-snap-align:center;position:relative;display:flex;align-items:center;justify-content:center}
+.galmain img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.galmain figcaption{position:absolute;left:10px;bottom:10px;background:rgba(22,17,13,.75);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px}
+.galnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(251,247,241,.9);color:#2a1d15;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.galnav.gprev{left:8px}.galnav.gnext{right:8px}@media(hover:none){.galnav{display:none}}
+.galthumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 6px;margin-bottom:6px}
+.galthumbs button{flex:none;width:60px;height:60px;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--accbg);cursor:pointer}
+.galthumbs button.on{border-color:var(--acc)}.galthumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.addtile{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--acc);font:700 22px/1 Figtree,sans-serif;border:2px dashed var(--line)!important}
+.addtile span{font-size:11px;margin-top:2px}
+.addph{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:100%;color:var(--acc);font-weight:700;text-align:center;padding:16px}
+.addph span{font-size:34px;line-height:1}.addph:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.src{display:inline-flex;align-items:center;gap:6px;color:var(--acc);font-weight:700;text-decoration:none;margin:2px 0 6px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.facts div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.facts dt{font-size:13px;color:var(--mut)}.facts dd{margin:0;font-weight:700}
+@media(min-width:560px){.facts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.head h3{margin:0}
+.ingr{list-style:none;padding:0;margin:0}.ingr li{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.ingr li:last-child{border:0}
+.ingr li.sec,.steps li.sec{font-family:Fraunces,serif;font-weight:600;color:var(--acc);border:0;padding-top:12px;list-style:none}
+.steps{padding-left:1.4em;margin:0}.steps li{padding:6px 0 8px;overflow-wrap:anywhere}.steps li::marker{font-weight:700;color:var(--acc)}
+.prose{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cook{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.cdate{font-family:Fraunces,serif;font-size:19px;line-height:1;white-space:nowrap}.cdate small{display:block;font:600 12px Figtree,sans-serif;color:var(--mut);margin-top:4px}
+.cook p{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:4px}
+.pgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--accbg)}
+.jpic{position:relative}.jpic button{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(22,17,13,.7);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.link{background:none;border:0;color:var(--acc);font:600 14px Figtree,sans-serif;padding:0 14px 0 0;cursor:pointer;min-height:40px}.link.del{color:var(--red)}
+.cform{background:var(--accbg);border-radius:14px;padding:4px 14px 14px;margin:6px 0 10px}
+.rate{display:flex;gap:4px}.rate button{width:44px;height:44px;border:0;background:none;font-size:30px;line-height:1;color:var(--line);cursor:pointer;padding:0}
+.rate button.on{color:var(--gold)}
+img.missing{min-height:40px}
+.viewer{position:fixed;inset:0;background:rgba(10,7,5,.95);z-index:20;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+.viewer .row{justify-content:center;padding:14px}.viewer .btn.del{background:#fff;color:#b3261e;border-color:#fff}
+.addopt{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.addopt .ic{width:44px;height:44px;border-radius:12px;background:var(--accbg);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.addopt .ic svg{width:24px;height:24px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:var(--herb);width:0;transition:width .3s}
+.msgs{font-size:13px;color:var(--mut);max-height:160px;overflow:auto;margin:6px 0 0;padding-left:18px}
+.aisle{font-family:Fraunces,serif;font-size:17px;color:var(--acc);margin:20px 0 2px;padding-bottom:4px;border-bottom:2px solid var(--acc)}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.item label{margin:0;font-weight:400;font-size:16px;cursor:pointer;overflow-wrap:anywhere}.item label small{display:block;font-size:13px;color:var(--mut)}
+.item.done label>span{text-decoration:line-through;color:var(--mut)}
+.item .x{width:40px;height:40px;border:0;background:none;color:var(--mut);font-size:20px;cursor:pointer;border-radius:8px}
+.onlist{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.onlist a{flex:1;color:inherit;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.step{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.step button{width:38px;height:38px;border:0;background:none;color:var(--acc);font:700 20px Figtree,sans-serif;cursor:pointer}
+.step span{min-width:56px;text-align:center;font-size:14px;font-weight:600}
+.flist{list-style:none;padding:0;margin:8px 0;max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.flist button{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.flist button:hover,.flist button:focus-visible{background:var(--accbg)}
+details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;display:flex;align-items:center}
+.fav{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-size:22px;cursor:pointer;color:var(--mut);flex:none}
+.fav.on{color:var(--acc);border-color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg" width="30" height="30" alt="" style="border-radius:8px">
+  <h1>Recipe Box</h1>
+  <span id="sync" style="margin-left:auto;font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap"></span>
+</header>
+<main>
+
+<section class="view" id="v-recipes">
+  <div class="tools"><input type="search" id="q" placeholder="Search recipes, ingredients, notes" aria-label="Search recipes"><select id="sort" aria-label="Sort recipes">
+    <option value="new">Newest</option><option value="made">Last made</option><option value="rated">Best rated</option><option value="most">Made most</option><option value="az">A–Z</option></select></div>
+  <div class="chips" id="filters" role="group" aria-label="Filter recipes"></div>
+  <div id="rlist"></div>
+</section>
+
+<section class="view" id="v-recipe"><div id="detail"></div></section>
+<section class="view" id="v-edit"><div id="editor"></div></section>
+
+<section class="view" id="v-add">
+  <h2>Add a recipe</h2>
+  <div class="card">
+    <label for="addUrl" style="margin-top:0">Paste a link to a recipe</label>
+    <div class="row" style="flex-wrap:nowrap"><input id="addUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"><button class="btn" id="addUrlGo">Get it</button></div>
+    <p class="hint">Reads the ingredients, steps, times and photo from the page. Works with most recipe sites.</p>
+    <div id="addUrlMsg"></div>
+  </div>
+  <div class="card addopt"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><div>
+    <h3>Type or paste a recipe</h3><p class="hint" style="margin:0 0 8px">From a cookbook, an email, a note. Put the ingredients under "Ingredients" and the steps under "Directions" and they'll be split up for you.</p>
+    <textarea id="addText" placeholder="Grandma's banana bread&#10;&#10;Ingredients&#10;3 ripe bananas&#10;1/3 cup melted butter&#10;…&#10;&#10;Directions&#10;Heat the oven to 350°F…"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn alt" id="addTextGo">Continue</button></div></div></div>
+  <div class="card addopt"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><div>
+    <h3>Photograph a recipe card</h3><p class="hint" style="margin:0 0 8px">Keeps the photo as the recipe. You can type in the ingredients later to use the shopping list.</p>
+    <div class="row"><button class="btn alt" id="addPhotoCam">Take photo</button><button class="btn alt" id="addPhotoLib">Choose photo</button></div></div></div>
+
+  <h3 style="margin-top:26px">Bring in recipes you already have</h3>
+  <div class="card">
+    <h3>From a Nextcloud folder</h3>
+    <p class="hint" style="margin:0 0 6px">Indexes Nextcloud Cookbook recipes, saved web pages, text and Markdown recipes, link shortcuts, PDFs, documents and photos. Files stay where they are; each entry links back to its file. Folders you've already indexed only add new files.</p>
+    <div id="ncOff" class="note" hidden>Add your Nextcloud details on the server first. See "Nextcloud" in the README.</div>
+    <div id="ncOn"><label for="ncFolder">Folder</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="ncFolder" value="/Recipes"><button class="btn alt sm" id="ncBrowse">Browse</button></div>
+      <div id="ncTree"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="ncGo">Index this folder</button></div></div>
+  </div>
+  <div class="card">
+    <h3>From saved links or bookmarks</h3>
+    <p class="hint" style="margin:0 0 6px">Paste links (one per line), or choose a bookmarks file exported from your browser (Chrome, Edge or Firefox: Bookmarks &gt; Export). Each page is read for its recipe; pages that can't be read are kept as links.</p>
+    <textarea id="linksText" placeholder="https://…&#10;https://…"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn alt sm" id="bmPick">Choose bookmarks file</button><input type="file" id="bmFile" accept=".html,.htm,.txt,.csv,text/html,text/plain" hidden></div>
+    <div id="bmFolders"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="linksGo">Import links</button><span class="hint" id="linksCount"></span></div>
+  </div>
+  <div class="card" id="jobCard" hidden></div>
+</section>
+
+<section class="view" id="v-list">
+  <div class="dtop" style="margin:0 0 4px"><h2 style="margin:0">Shopping list</h2><span class="hint" id="tasksState"></span></div>
+  <div id="slist"></div>
+</section>
+
+<section class="view" id="v-settings">
+  <h2>Settings</h2>
+  <div class="card">
+    <h3>Grocery list in Tasks.org</h3>
+    <div id="tkBody"></div>
+  </div>
+  <div class="card">
+    <h3>Always on hand</h3>
+    <p class="hint" style="margin:0 0 6px">Ingredients that start checked off on the shopping list, so they aren't sent to Tasks.org. Separate with commas.</p>
+    <textarea id="staples" style="min-height:70px"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn alt sm" id="staplesSave">Save</button><span class="hint" id="staplesMsg"></span></div>
+  </div>
+  <div class="card">
+    <h3>Backup</h3>
+    <p class="hint" style="margin:0 0 8px">Everything is saved on your server in /var/lib/recipe-box. A backup file holds all recipes, cook notes and the list (photos stay on the server).</p>
+    <div class="row"><a class="btn alt sm" href="api/export" id="expBtn">Download backup</a><button class="btn alt sm" id="impBtn">Restore backup</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
+    <p class="hint" id="bkMsg"></p>
+  </div>
+  <div class="card"><h3>This device</h3><p class="hint" style="margin:0" id="devInfo"></p></div>
+</section>
+</main>
+
+<nav>
+  <a href="#recipes" data-tab="recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Recipes</a>
+  <a href="#add" data-tab="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</a>
+  <a href="#list" data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/></svg>List<span class="badge" id="listBadge" hidden></span></a>
+  <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</a>
+</nav>
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="Photo">
+  <img id="vImg" alt="">
+  <p id="vCap" style="color:#fff;text-align:center;margin:8px 0 0"></p>
+  <div class="row"><button class="btn del" id="vDel">Delete photo</button><button class="btn" id="vClose" style="background:#fff;color:#2a1d15;border-color:#fff">Close</button></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+const LS='recipeBox.v1';
+const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const D=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||1)-1,c||1)};
+const rid=()=>'r-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// recipes: live records. tombs: deleted markers kept until the server has them. dirty: ids changed here and not yet synced.
+let recipes=[],tombs=[],dirty=new Set(),settings={id:'settings',updatedAt:0},shopping=null;
+let server=false,nc={files:false,tasks:false},syncing=null,photoMode='pillow';
+try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.recipes)recipes=o.recipes;if(o.tombs)tombs=o.tombs;if(o.dirty)dirty=new Set(o.dirty);
+  if(o.settings)settings={...settings,...o.settings,id:'settings'};if(o.shopping)shopping=o.shopping;if(o.nc)nc=o.nc}catch(e){}
+function persist(){try{localStorage.setItem(LS,JSON.stringify({recipes,tombs,settings,shopping,dirty:[...dirty],nc}))}catch(e){alert('Could not save. Your browser storage may be full.')}}
+function touch(rec){rec.updatedAt=Math.max(Date.now(),(rec.updatedAt||0)+1);dirty.add(rec.id);persist();sync()}
+
+// ---------- sync with the home server ----------
+function setSync(t,bad){const el=$('#sync');el.textContent=t;el.style.color=bad?'var(--red)':'var(--mut)'}
+function findRec(id){return id==='settings'?settings:id==='shopping'?shopping:recipes.find(s=>s.id===id)||tombs.find(s=>s.id===id)}
+function applyState(st){
+  const local=new Map([...dirty].map(id=>[id,findRec(id)]).filter(([,r])=>r));
+  const next=[],nextTombs=[];
+  for(const r of st.recipes){const mine=local.get(r.id);const use=mine&&(mine.updatedAt||0)>(r.updatedAt||0)?mine:r;(use.deleted?nextTombs:next).push(use);local.delete(r.id)}
+  for(const[id,r]of local)if(id!=='settings'&&id!=='shopping')(r.deleted?nextTombs:next).push(r);
+  recipes=next;tombs=nextTombs.filter(t=>dirty.has(t.id));
+  if(st.settings&&(!dirty.has('settings')||(st.settings.updatedAt||0)>=(settings.updatedAt||0)))settings={...settings,...st.settings,id:'settings'};
+  if(st.shopping&&(!dirty.has('shopping')||!shopping||(st.shopping.updatedAt||0)>=(shopping.updatedAt||0)))shopping=st.shopping;
+  if(st.nextcloud)nc=st.nextcloud;if(st.photos)photoMode=st.photos;
+  if(st.job)showJob(st.job,true);
+  persist();render();
+}
+async function sync(){
+  if(!server)return;
+  if(syncing){syncing.again=true;return syncing.p}
+  let done;syncing={again:false,p:new Promise(r=>done=r)};
+  const sent=[...dirty].map(findRec).filter(Boolean).map(r=>JSON.parse(JSON.stringify(r)));
+  try{
+    const r=await fetch('api/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({records:sent})});
+    if(!r.ok)throw new Error(r.status);
+    const st=await r.json();
+    for(const s of sent){const cur=findRec(s.id);if(!cur||(cur.updatedAt||0)<=(s.updatedAt||0))dirty.delete(s.id)}
+    applyState(st);setSync('Synced');uploadPhotos();
+  }catch(e){setSync(dirty.size?'Offline · changes will sync':'Offline',!!dirty.size)}
+  const again=syncing.again;syncing=null;done();if(again)return sync();
+}
+async function connectServer(){
+  try{const r=await fetch('api/state',{cache:'no-store'});if(!r.ok)throw 0;const st=await r.json();if(!Array.isArray(st.recipes))throw 0;
+    server=true;applyState(st);if(dirty.size)await sync();else setSync('Synced');uploadPhotos()}
+  catch(e){setSync(dirty.size?'Offline · changes will sync':'Offline',!!dirty.size)}
+}
+async function api(path,body,method){
+  const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.error||`The server answered ${r.status}`);
+  return j;
+}
+addEventListener('online',()=>connectServer());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')connectServer()});
+setInterval(()=>{if(document.visibilityState==='visible'&&!editing)connectServer()},60000);
+
+// ---------- photos ----------
+// Each photo is a JPEG kept on this device (IndexedDB) until it's uploaded to the server by id.
+const idb=new Promise((res,rej)=>{const r=indexedDB.open('recipeBoxPhotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}).catch(()=>null);
+const idbReq=async(mode,fn)=>{const d=await idb;if(!d)return null;return new Promise(r=>{try{const q=fn(d.transaction('p',mode).objectStore('p'));q.onsuccess=()=>r(q.result??null);q.onerror=()=>r(null)}catch(e){r(null)}})};
+const idbGet=k=>idbReq('readonly',st=>st.get(k)),idbPut=(k,v)=>idbReq('readwrite',st=>st.put(v,k)),idbKeys=()=>idbReq('readonly',st=>st.getAllKeys());
+const newPid=()=>'p-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const urls=new Map();
+function shrink(src,max){const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height,k=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
+async function savePhoto(file){
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+  const c=shrink(img,1600);URL.revokeObjectURL(img.src);const id=newPid();
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+  await idbPut(id,{blob,uploaded:false});urls.set(id,URL.createObjectURL(blob));
+  uploadPhotos();return id;
+}
+let uploading=false;
+async function uploadPhotos(){
+  if(!server||uploading)return;uploading=true;
+  try{for(const k of (await idbKeys())||[]){const rec=await idbGet(k);if(!rec||rec.uploaded)continue;
+    const r=await fetch('api/photos/'+encodeURIComponent(k),{method:'PUT',headers:{'content-type':'image/jpeg'},body:rec.blob});
+    if(!r.ok)break;await idbPut(k,{...rec,uploaded:true});}}catch(e){}
+  uploading=false;
+}
+async function photoSrc(id){
+  if(urls.has(id))return urls.get(id);
+  const rec=await idbGet(id);let u=null;
+  if(rec&&rec.blob)u=URL.createObjectURL(rec.blob);else u='api/photos/'+encodeURIComponent(id);
+  urls.set(id,u);return u;
+}
+function hydrate(root=document){
+  root.querySelectorAll('img[data-photo]:not([data-done])').forEach(async img=>{
+    img.dataset.done=1;
+    img.onerror=()=>{urls.delete(img.dataset.photo);img.removeAttribute('src');img.classList.add('missing');img.title='Photo not synced yet'};
+    const u=await photoSrc(img.dataset.photo);if(u)img.src=u;else img.classList.add('missing');
+  });
+}
+const pimg=(id,cls='',alt='',attrs='')=>id&&/^p-[a-z0-9]+$/.test(id)?`<img data-photo="${id}" class="${cls}" alt="${esc(alt)}" loading="lazy" ${attrs}>`:'';
+function pickPhotos(multiple,camera){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multiple&&!camera;if(camera)i.setAttribute('capture','environment');
+  i.onchange=()=>res([...i.files]);i.addEventListener('cancel',()=>res([]));i.click()})}
+async function addPhotos(camera,multiple=true){const files=await pickPhotos(multiple,camera);const ids=[];for(const f of files){try{ids.push(await savePhoto(f))}catch(e){}}return ids}
+
+// ---------- recipe helpers ----------
+const live=()=>recipes.filter(r=>!r.deleted);
+const findRecipe=id=>recipes.find(r=>r.id===id&&!r.deleted);
+function stats(r){const cooks=r.cooks||[];const rated=cooks.filter(c=>c.rating);
+  return{count:cooks.length,avg:rated.length?rated.reduce((a,c)=>a+c.rating,0)/rated.length:0,rated:rated.length,last:cooks.reduce((m,c)=>c.date>m?c.date:m,'')}}
+const starHtml=(v,label=true)=>{const n=Math.round(v||0);return`<span class="stars" ${label?`role="img" aria-label="${v?(+v).toFixed(1).replace(/\.0$/,'')+' out of 5 stars':'Not rated'}"`:''}>${'★'.repeat(n)}<span class="off">${'★'.repeat(5-n)}</span></span>`};
+const fmtDay=s=>s?D(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:D(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'}):'';
+const mins=m=>!m?'':m<60?`${m} min`:`${Math.floor(m/60)} hr${m%60?` ${m%60} min`:''}`;
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}};
+function sourceLabel(r){if(!r.sourceUrl)return'';if(r.sourceKind==='file')return'Open the file in Nextcloud';return`View on ${r.site||host(r.sourceUrl)}`}
+function onList(id){return !!(shopping&&(shopping.recipes||[]).some(e=>e.id===id))}
+function saveRecipe(r){const i=recipes.findIndex(x=>x.id===r.id);if(i>=0)recipes[i]=r;else recipes.push(r);touch(r);render()}
+
+// ---------- recipe list ----------
+let filter='all';
+function renderFilters(){
+  const tags=new Map();for(const r of live())for(const t of r.tags||[])tags.set(t.toLowerCase(),(tags.get(t.toLowerCase())||[t,0]).map((v,i)=>i?v+1:v));
+  const top=[...tags.values()].sort((a,b)=>b[1]-a[1]).slice(0,14);
+  const f=[['all','All'],['fav','♥ Favorites'],['made','Made it'],['new','Not made yet'],['link','Needs details']];
+  $('#filters').innerHTML=f.map(([k,l])=>`<button data-f="${k}" class="${filter===k?'on':''}" aria-pressed="${filter===k}">${l}</button>`).join('')+
+    top.map(([t])=>`<button data-f="tag:${esc(t)}" class="${filter==='tag:'+t?'on':''}" aria-pressed="${filter==='tag:'+t}">${esc(t)}</button>`).join('');
+}
+function matches(r,q){if(!q)return true;const hay=[r.title,r.site,r.description,r.notes,(r.tags||[]).join(' '),(r.ingredients||[]).join(' '),(r.cooks||[]).map(c=>c.notes).join(' ')].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w))}
+function renderList(){
+  const q=$('#q').value.trim();let list=live().filter(r=>matches(r,q));
+  if(filter==='fav')list=list.filter(r=>r.favorite);else if(filter==='made')list=list.filter(r=>(r.cooks||[]).length);
+  else if(filter==='new')list=list.filter(r=>!(r.cooks||[]).length);else if(filter==='link')list=list.filter(r=>!(r.ingredients||[]).length);
+  else if(filter.startsWith('tag:')){const t=filter.slice(4).toLowerCase();list=list.filter(r=>(r.tags||[]).some(x=>x.toLowerCase()===t))}
+  const s=$('#sort').value,st=new Map(list.map(r=>[r.id,stats(r)]));
+  const by={new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),made:(a,b)=>st.get(b.id).last.localeCompare(st.get(a.id).last)||(b.createdAt||0)-(a.createdAt||0),
+    rated:(a,b)=>st.get(b.id).avg-st.get(a.id).avg||st.get(b.id).count-st.get(a.id).count,most:(a,b)=>st.get(b.id).count-st.get(a.id).count,az:(a,b)=>a.title.localeCompare(b.title)}[s];
+  list.sort(by);
+  const el=$('#rlist');
+  if(!live().length){el.innerHTML=`<div class="empty"><p>No recipes yet.</p><a class="btn" href="#add">Add your first recipe</a></div>`;return}
+  if(!list.length){el.innerHTML=`<div class="empty">No recipes match.</div>`;return}
+  el.innerHTML=`<p class="hint" style="margin:0 0 2px">${list.length} recipe${list.length===1?'':'s'}</p>`+list.map(r=>{const x=st.get(r.id);
+    const bits=[x.count?`Made ${x.count}×${x.last?' · last '+fmtDay(x.last):''}`:'Not made yet',r.site||'',r.totalMin?mins(r.totalMin):''].filter(Boolean);
+    return`<button class="rcard" data-open="${r.id}">${r.photos&&r.photos[0]?pimg(r.photos[0],'thumb',''):`<span class="thumb" aria-hidden="true">${esc((r.title||'?')[0].toUpperCase())}</span>`}
+    <span><b>${esc(r.title)}${r.favorite?' <span style="color:var(--acc)" aria-label="Favorite">♥</span>':''}</b>${x.rated?starHtml(x.avg):''}<span class="sub">${esc(bits.join(' · '))}</span>
+    ${!(r.ingredients||[]).length?'<span class="sub" style="color:var(--acc)">Link only — tap to fill in</span>':''}${onList(r.id)?'<span class="chip herb" style="margin-top:4px">On the list</span>':''}</span></button>`}).join('');
+  hydrate(el);
+}
+$('#q').oninput=renderList;$('#sort').onchange=()=>{settings.sort=$('#sort').value;try{localStorage.setItem(LS+'.sort',$('#sort').value)}catch(e){}renderList()};
+try{const s=localStorage.getItem(LS+'.sort');if(s)$('#sort').value=s}catch(e){}
+$('#filters').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;renderFilters();renderList()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;location.hash='#r-'+b.dataset.open});
+
+// ---------- recipe page ----------
+let detailId=null,galIndex=0,galFor=null,cookForm=null,shopServ=null;
+function galleryItems(r){const items=(r.photos||[]).map(id=>({id,kind:'recipe'}));
+  for(const c of (r.cooks||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)))for(const p of c.photos||[])items.push({id:p,kind:'cook',cook:c.id,date:c.date});return items}
+function stepsHtml(list){let n=0;return`<ol class="steps">${list.map(s=>/:\s*$/.test(s)&&s.length<70?`<li class="sec">${esc(s.replace(/:\s*$/,''))}</li>`:`<li value="${++n}">${esc(s)}</li>`).join('')}</ol>`}
+function ingrHtml(list){return`<ul class="ingr">${list.map(s=>/:\s*$/.test(s)&&s.length<70?`<li class="sec">${esc(s.replace(/:\s*$/,''))}</li>`:`<li>${esc(s)}</li>`).join('')}</ul>`}
+function renderDetail(id){
+  detailId=id;const r=findRecipe(id);const el=$('#detail');
+  if(!r){el.innerHTML=`<div class="dtop"><a class="back" href="#recipes">‹ Recipes</a></div><div class="empty">This recipe isn't in your box.</div>`;return}
+  if(galFor!==id){galFor=id;galIndex=0;cookForm=null;shopServ=null}
+  const items=galleryItems(r);if(galIndex>=items.length)galIndex=Math.max(0,items.length-1);
+  const x=stats(r);const ing=r.ingredients||[],steps=r.instructions||[];
+  const entry=(shopping&&(shopping.recipes||[]).find(e=>e.id===id))||null;
+  if(shopServ==null)shopServ=entry?entry.servings:r.servings||null;
+  const facts=[['Serves',r.servings?String(r.servings)+(r.yieldText&&!/^\d+$/.test(r.yieldText)&&!/serv/i.test(r.yieldText)?` · ${r.yieldText}`:''):r.yieldText],['Prep',mins(r.prepMin)],['Cook',mins(r.cookMin)],['Total',mins(r.totalMin)],
+    ['Made',x.count?`${x.count} time${x.count===1?'':'s'}`:''],['Last made',fmtDay(x.last)],['Rating',x.rated?`${x.avg.toFixed(1).replace(/\.0$/,'')} / 5`:'']].filter(f=>f[1]);
+  const cooks=(r.cooks||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  el.innerHTML=`<div class="dtop"><a class="back" href="#recipes">‹ Recipes</a><div class="row" style="gap:8px"><button class="fav ${r.favorite?'on':''}" id="dFav" aria-pressed="${!!r.favorite}" aria-label="Favorite">${r.favorite?'♥':'♡'}</button><button class="btn alt sm" id="dEdit">Edit</button></div></div>
+  <div class="gal" aria-roledescription="gallery" aria-label="Photos of this recipe">
+    <div class="galmain" id="galMain" tabindex="0">${items.length?items.map((it,i)=>`<figure>${pimg(it.id,'',it.kind==='cook'?`Made on ${fmtDay(it.date)}`:r.title,`data-view="${it.kind}" data-cook="${it.cook||''}"`)}${items.length>1||it.kind==='cook'?`<figcaption>${it.kind==='cook'?'Made '+esc(fmtDay(it.date)):'Recipe photo'}${items.length>1?` · ${i+1} of ${items.length}`:''}</figcaption>`:''}</figure>`).join('')
+      :`<figure><button type="button" class="addph" id="addRPhoto2"><span>+</span>Add a photo</button></figure>`}</div>
+    ${items.length>1?`<button class="galnav gprev" data-gnav="-1" aria-label="Previous photo">‹</button><button class="galnav gnext" data-gnav="1" aria-label="Next photo">›</button>`:''}
+  </div>
+  <div class="galthumbs">${items.length>1?items.map((it,i)=>`<button type="button" data-go="${i}" class="${i===galIndex?'on':''}" aria-label="Photo ${i+1}">${pimg(it.id,'','')}</button>`).join(''):''}<button type="button" class="addtile" id="addRPhoto">+<span>Photo</span></button></div>
+  <h2>${esc(r.title)}</h2>
+  ${x.rated?`<div>${starHtml(x.avg)} <span class="hint" style="display:inline">${x.rated} rating${x.rated===1?'':'s'}</span></div>`:''}
+  ${r.sourceUrl&&/^https?:\/\//.test(r.sourceUrl)?`<a class="src" href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">${esc(sourceLabel(r))} ↗</a>`:''}
+  ${r.author?`<p class="hint" style="margin:0">By ${esc(r.author)}</p>`:''}
+  ${(r.tags||[]).length?`<div class="chips" style="margin-top:6px">${r.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`:''}
+  ${r.description?`<p class="prose" style="margin-top:8px">${esc(r.description)}</p>`:''}
+  ${facts.length?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:''}
+  ${!ing.length?`<div class="note"><b>This one is saved as a link only.</b> ${r.sourceUrl&&r.sourceKind!=='file'?'Read the recipe from the page, or type it in, to use it on the shopping list.':'Type the ingredients in to use it on the shopping list.'}
+    <div class="row" style="margin-top:10px">${r.sourceUrl&&r.sourceKind!=='file'?'<button class="btn sm" id="dFill">Read it from the page</button>':''}<button class="btn alt sm" id="dEdit2">Type it in</button></div><div id="fillMsg"></div></div>`:''}
+  ${ing.length?`<div class="card"><div class="head"><h3>Ingredients</h3></div>${ingrHtml(ing)}
+    <div class="row" style="margin-top:14px;justify-content:space-between">
+      <div class="step" aria-label="Servings for the shopping list"><button type="button" data-serv="-1" aria-label="Fewer servings">−</button><span id="servVal">${shopServ?shopServ+' serv.':'×1'}</span><button type="button" data-serv="1" aria-label="More servings">+</button></div>
+      <button class="btn ${entry?'alt':''}" id="dShop">${entry?(entry.servings!==shopServ&&shopServ?'Update the list':'On the list ✓'):'Add to shopping list'}</button></div>
+    ${entry?'<p class="hint" style="text-align:right"><button class="link del" id="dUnshop" style="padding:0">Remove from the list</button></p>':''}<div id="shopMsg"></div></div>`:''}
+  ${steps.length?`<div class="card"><h3>Directions</h3>${stepsHtml(steps)}</div>`:''}
+  <div class="card"><div class="head"><h3>My notes</h3>${r.notes?'':'<button class="btn alt sm" data-editfield="notes">Add</button>'}</div>${r.notes?`<p class="prose">${esc(r.notes)}</p>`:'<p class="hint" style="margin:0">Changes you make, substitutions, what to try next time.</p>'}</div>
+  <div class="card"><div class="head"><h3>Times I made it</h3><button class="btn sm" id="cNew">I made this</button></div>
+  <div id="cForm"></div>
+  ${cooks.length?cooks.map(c=>{const d=D(c.date);return`<article class="cook"><div class="cdate">${esc(d.toLocaleDateString(undefined,{month:'short'}))} ${d.getDate()}<small>${d.getFullYear()}</small></div><div>
+    ${c.rating?starHtml(c.rating):'<span class="hint">No rating</span>'}${c.notes?`<p>${esc(c.notes)}</p>`:''}
+    ${(c.photos||[]).length?`<div class="pgrid">${c.photos.map(p=>pimg(p,'','Photo from this time',`data-view="cook" data-cook="${esc(c.id)}"`)).join('')}</div>`:''}
+    <button class="link" data-cedit="${esc(c.id)}">Edit</button><button class="link del" data-cdel="${esc(c.id)}">Delete</button></div></article>`}).join('')
+    :'<p class="hint" style="margin:0">Each time you cook it, note the date, how good it was and any photos.</p>'}</div>`;
+  hydrate(el);
+  const main=$('#galMain');
+  if(main&&items.length){
+    requestAnimationFrame(()=>{main.scrollLeft=galIndex*main.clientWidth});
+    let t=null;main.onscroll=()=>{clearTimeout(t);t=setTimeout(()=>{if(!main.isConnected)return;const i=Math.round(main.scrollLeft/Math.max(1,main.clientWidth));if(i!==galIndex){galIndex=i;
+      el.querySelectorAll('.galthumbs [data-go]').forEach(b=>b.classList.toggle('on',+b.dataset.go===i))}},80)};
+    main.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();galGo(galIndex+(e.key==='ArrowRight'?1:-1),items.length)}};
+  }
+  if(cookForm)openCookForm(r,cookForm.entry,true);
+}
+function galGo(i,n){const main=$('#galMain');if(!main||!n)return;galIndex=(i+n)%n;main.scrollTo({left:galIndex*main.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  document.querySelectorAll('.galthumbs [data-go]').forEach(b=>b.classList.toggle('on',+b.dataset.go===galIndex))}
+function openCookForm(r,entry,restore){
+  if(!restore)cookForm={entry:entry||null,date:entry?entry.date:isoDay(new Date()),rating:entry?entry.rating||0:0,notes:entry?entry.notes||'':'',photos:entry?[...(entry.photos||[])]:[]};
+  const f=cookForm,box=$('#cForm');
+  box.innerHTML=`<div class="cform"><div class="g2"><div><label for="cDate">Date made</label><input type="date" id="cDate" value="${esc(f.date)}" max="${isoDay(new Date())}"></div>
+  <div><label id="rateLbl">How good was it?</label><div class="rate" role="radiogroup" aria-labelledby="rateLbl">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${f.rating===n}" aria-label="${n} star${n>1?'s':''}" data-rate="${n}" class="${n<=f.rating?'on':''}">★</button>`).join('')}</div></div></div>
+  <label for="cNotes">Notes</label><textarea id="cNotes" placeholder="e.g. Doubled the garlic. Kids loved it. Needed 10 more minutes in the oven.">${esc(f.notes)}</textarea>
+  <label>Photos</label><div class="pgrid" id="cPics" style="margin-bottom:8px"></div>
+  <div class="row"><button type="button" class="btn alt sm" id="cCam">Take photo</button><button type="button" class="btn alt sm" id="cLib">Choose photos</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="cSave">${f.entry?'Save changes':'Save'}</button><button class="btn alt" id="cCancel">Cancel</button><span class="hint" id="cMsg"></span></div></div>`;
+  const pics=()=>{$('#cPics').innerHTML=f.photos.map((p,i)=>`<div class="jpic">${pimg(p,'',`Photo ${i+1}`)}<button type="button" data-rm="${i}" aria-label="Remove photo ${i+1}">×</button></div>`).join('');hydrate($('#cPics'))};pics();
+  $('#cDate').oninput=e=>f.date=e.target.value;$('#cNotes').oninput=e=>f.notes=e.target.value;
+  box.querySelector('.rate').onclick=e=>{const b=e.target.closest('[data-rate]');if(!b)return;const n=+b.dataset.rate;f.rating=f.rating===n?0:n;
+    box.querySelectorAll('[data-rate]').forEach(x=>{x.classList.toggle('on',+x.dataset.rate<=f.rating);x.setAttribute('aria-checked',+x.dataset.rate===f.rating)})};
+  const add=async cam=>{$('#cMsg').textContent='Adding photos…';f.photos.push(...await addPhotos(cam));pics();$('#cMsg').textContent=''};
+  $('#cCam').onclick=()=>add(true);$('#cLib').onclick=()=>add(false);
+  $('#cPics').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;f.photos.splice(+b.dataset.rm,1);pics()};
+  $('#cCancel').onclick=()=>{cookForm=null;renderDetail(r.id)};
+  $('#cSave').onclick=()=>{if(!f.date){$('#cDate').focus();return}
+    const cur=findRecipe(r.id);if(!cur)return;const list=(cur.cooks||[]).filter(c=>!f.entry||c.id!==f.entry.id);
+    list.push({id:f.entry?f.entry.id:'c-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:f.date,rating:f.rating||null,notes:f.notes.trim(),photos:f.photos});
+    cookForm=null;saveRecipe({...cur,cooks:list});renderDetail(r.id)};
+  if(!restore){box.scrollIntoView({behavior:'smooth',block:'center'});$('#cNotes').focus({preventScroll:true})}
+}
+$('#detail').addEventListener('click',async e=>{
+  const r=findRecipe(detailId);if(!r)return;const t=e.target;
+  if(t.closest('#dEdit')||t.closest('#dEdit2'))return openEditor(r);
+  if(t.closest('#dFav'))return saveRecipe({...r,favorite:!r.favorite}),renderDetail(r.id);
+  const ef=t.closest('[data-editfield]');if(ef){openEditor(r);setTimeout(()=>{const f=$('#f-'+ef.dataset.editfield);if(f){f.scrollIntoView({block:'center'});f.focus()}},50);return}
+  const go=t.closest('[data-go]');if(go)return galGo(+go.dataset.go,galleryItems(r).length);
+  const nav=t.closest('[data-gnav]');if(nav)return galGo(galIndex+ +nav.dataset.gnav,galleryItems(r).length);
+  if(t.closest('#addRPhoto')||t.closest('#addRPhoto2')){const ids=await addPhotos(false);if(!ids.length)return;const cur=findRecipe(r.id);galIndex=(cur.photos||[]).length;saveRecipe({...cur,photos:[...(cur.photos||[]),...ids]});return renderDetail(r.id)}
+  if(t.closest('#cNew'))return openCookForm(r);
+  const ce=t.closest('[data-cedit]');if(ce){const c=(r.cooks||[]).find(c=>c.id===ce.dataset.cedit);if(c)openCookForm(r,c);return}
+  const cd=t.closest('[data-cdel]');
+  if(cd){if(!cd.dataset.sure){cd.dataset.sure=1;cd.textContent='Tap again to delete';return}saveRecipe({...r,cooks:(r.cooks||[]).filter(c=>c.id!==cd.dataset.cdel)});return renderDetail(r.id)}
+  const sv=t.closest('[data-serv]');
+  if(sv){const base=shopServ||r.servings||0;if(base){shopServ=Math.max(1,base+ +sv.dataset.serv)}else{shopServ=null}
+    $('#servVal').textContent=shopServ?shopServ+' serv.':'×1';const entry=(shopping&&(shopping.recipes||[]).find(x=>x.id===r.id));
+    $('#dShop').textContent=entry?(entry.servings!==shopServ?'Update the list':'On the list ✓'):'Add to shopping list';
+    if(!base)$('#shopMsg').innerHTML='<p class="hint">Add the number of servings in Edit to scale amounts.</p>';return}
+  if(t.closest('#dShop')){const entry=(shopping&&(shopping.recipes||[]).find(x=>x.id===r.id));if(entry&&entry.servings===shopServ){location.hash='#list';return}
+    return listOp({op:'add',recipe:r.id,servings:shopServ},$('#shopMsg'),'Added to the shopping list.')}
+  if(t.closest('#dUnshop'))return listOp({op:'remove',recipe:r.id},$('#shopMsg'));
+  if(t.closest('#dFill')){const m=$('#fillMsg');m.innerHTML='<div class="status"><span class="spin"></span>Reading the page…</div>';
+    try{if(!server)throw new Error('Needs a connection to your server.');const j=await api('api/import/url',{url:r.sourceUrl});const x=j.recipe;
+      if(!(x.ingredients||[]).length){m.innerHTML='<p class="warn">The page doesn\'t list the recipe in a way the app can read. Try "Type it in".</p>';return}
+      openEditor({...r,...Object.fromEntries(Object.entries(x).filter(([k,v])=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)&&!['found','sourceUrl','site'].includes(k))),title:r.title&&r.title!==r.site?r.title:x.title,linkOnly:false},{imageUrl:(r.photos||[]).length?null:(x.imageUrls||[])[0],msg:'Filled in from the page. Check it over and save.'})}
+    catch(err){m.innerHTML=`<p class="warn">${esc(err.message)}</p>`}return}
+  const img=t.closest('img[data-view]');
+  if(img){const pid=img.dataset.photo,kind=img.dataset.view,cook=img.dataset.cook;
+    openViewer(pid,()=>{const cur=findRecipe(r.id);if(!cur)return;
+      if(kind==='recipe')saveRecipe({...cur,photos:(cur.photos||[]).filter(p=>p!==pid)});
+      else saveRecipe({...cur,cooks:(cur.cooks||[]).map(c=>c.id===cook?{...c,photos:(c.photos||[]).filter(p=>p!==pid)}:c)});renderDetail(r.id)},img.alt)}
+});
+
+// ---------- editor ----------
+let editing=null;
+function openEditor(r,opt={}){
+  editing={rec:JSON.parse(JSON.stringify(r)),isNew:!findRecipe(r.id),imageUrl:opt.imageUrl||null,back:opt.back||(findRecipe(r.id)?'#r-'+r.id:'#add')};
+  const x=editing.rec,el=$('#editor');
+  el.innerHTML=`<div class="dtop"><a class="back" href="${editing.back}" id="eBack">‹ Cancel</a><button class="btn sm" id="eSave2">Save</button></div>
+  <h2>${editing.isNew?'New recipe':'Edit recipe'}</h2>
+  ${opt.msg?`<div class="note herb">${esc(opt.msg)}</div>`:''}
+  ${opt.dup?`<div class="note">You already have this one: <a href="#r-${esc(opt.dup)}" style="color:var(--acc);font-weight:700">open it</a>. Saving adds a second copy.</div>`:''}
+  ${editing.imageUrl?`<label class="check"><input type="checkbox" id="eImg" checked> Save the photo from the page</label><img src="${esc(editing.imageUrl)}" alt="" referrerpolicy="no-referrer" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px" onerror="this.remove()">`:''}
+  <label for="f-title">Name</label><input id="f-title" value="${esc(x.title)}" required>
+  <label for="f-sourceUrl">Link to the original</label><input id="f-sourceUrl" type="url" value="${esc(x.sourceUrl||'')}" placeholder="https://…">
+  <div class="g2"><div><label for="f-servings">Servings</label><input id="f-servings" type="number" inputmode="numeric" min="1" value="${esc(x.servings??'')}"></div>
+  <div><label for="f-yieldText">Makes</label><input id="f-yieldText" value="${esc(x.yieldText||'')}" placeholder="e.g. 1 loaf, 24 cookies"></div></div>
+  <div class="g3"><div><label for="f-prepMin">Prep (min)</label><input id="f-prepMin" type="number" inputmode="numeric" min="0" value="${esc(x.prepMin??'')}"></div>
+  <div><label for="f-cookMin">Cook (min)</label><input id="f-cookMin" type="number" inputmode="numeric" min="0" value="${esc(x.cookMin??'')}"></div>
+  <div><label for="f-totalMin">Total (min)</label><input id="f-totalMin" type="number" inputmode="numeric" min="0" value="${esc(x.totalMin??'')}"></div></div>
+  <label for="f-ingredients">Ingredients</label><textarea id="f-ingredients" style="min-height:180px" placeholder="One per line, e.g.&#10;2 cups flour&#10;1 tsp salt&#10;For the sauce:">${esc((x.ingredients||[]).join('\n'))}</textarea>
+  <p class="hint">One per line. A line ending in a colon ("For the sauce:") becomes a heading.</p>
+  <label for="f-instructions">Directions</label><textarea id="f-instructions" style="min-height:200px" placeholder="One step per line">${esc((x.instructions||[]).join('\n'))}</textarea>
+  <label for="f-description">Description</label><textarea id="f-description" style="min-height:70px">${esc(x.description||'')}</textarea>
+  <label for="f-tags">Tags</label><input id="f-tags" value="${esc((x.tags||[]).join(', '))}" placeholder="e.g. dinner, chicken, weeknight">
+  <label for="f-notes">My notes</label><textarea id="f-notes">${esc(x.notes||'')}</textarea>
+  <div class="row" style="margin-top:18px"><button class="btn" id="eSave">Save</button><a class="btn alt" href="${editing.back}">Cancel</a>
+  ${editing.isNew?'':'<button class="btn del" id="eDel" style="margin-left:auto">Delete recipe</button>'}</div><p class="hint" id="eMsg"></p>`;
+  location.hash='#edit';show('edit');scrollTo(0,0);
+}
+async function saveEditor(){
+  const x=editing.rec,v=id=>$('#f-'+id).value;
+  const title=v('title').trim();if(!title){$('#f-title').focus();$('#eMsg').textContent='Give the recipe a name.';return}
+  const lines=s=>s.split('\n').map(l=>l.trim()).filter(Boolean);
+  Object.assign(x,{title,sourceUrl:v('sourceUrl').trim(),servings:num(v('servings')),yieldText:v('yieldText').trim(),prepMin:num(v('prepMin')),cookMin:num(v('cookMin')),totalMin:num(v('totalMin')),
+    ingredients:lines(v('ingredients')),instructions:lines(v('instructions')),description:v('description').trim(),notes:v('notes').trim(),
+    tags:v('tags').split(',').map(t=>t.trim()).filter(Boolean)});
+  if(x.sourceUrl&&x.sourceKind!=='file'){x.site=x.site&&x.site!=='Nextcloud'?x.site:host(x.sourceUrl);x.sourceKind=x.sourceKind||'web'}
+  if(!x.totalMin&&(x.prepMin||x.cookMin))x.totalMin=(x.prepMin||0)+(x.cookMin||0);
+  if(x.ingredients.length)delete x.linkOnly;
+  x.photos=x.photos||[];x.cooks=x.cooks||[];x.createdAt=x.createdAt||Date.now();
+  const keepImg=editing.imageUrl&&$('#eImg')&&$('#eImg').checked;
+  $('#eSave').disabled=$('#eSave2').disabled=true;
+  if(keepImg&&server){$('#eMsg').textContent='Saving the photo…';try{const j=await api('api/photo-from-url',{url:editing.imageUrl,referer:x.sourceUrl});x.photos=[j.id,...x.photos]}catch(e){}}
+  const id=x.id;editing=null;saveRecipe(x);location.hash='#r-'+id;
+  if(onList(id))listOp({op:'rebuild'});
+}
+$('#editor').addEventListener('click',e=>{
+  if(e.target.closest('#eSave')||e.target.closest('#eSave2'))return saveEditor();
+  const d=e.target.closest('#eDel');
+  if(d){if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return}
+    const r=findRecipe(editing.rec.id);editing=null;if(r){const t={id:r.id,deleted:true,updatedAt:r.updatedAt};recipes=recipes.filter(x=>x.id!==r.id);tombs.push(t);touch(t);
+      if(onList(r.id))listOp({op:'remove',recipe:r.id})}location.hash='#recipes';render()}
+});
+
+// ---------- add ----------
+function draft(fields){return{id:rid(),title:'',ingredients:[],instructions:[],tags:[],photos:[],cooks:[],createdAt:Date.now(),...fields}}
+async function importUrl(link){
+  const m=$('#addUrlMsg');link=(link||'').trim();
+  if(!/^https?:\/\//i.test(link)){const f=(link.match(/https?:\/\/\S+/)||[])[0];if(!f){m.innerHTML='<p class="warn">Paste a link that starts with https://</p>';return}link=f}
+  $('#addUrl').value=link;
+  if(!server){m.innerHTML='<p class="warn">Reading a page needs a connection to your server. You can save it as a link for now.</p><button class="btn alt sm" id="saveLinkOnly">Save as a link</button>';
+    $('#saveLinkOnly').onclick=()=>{const r=draft({title:host(link),sourceUrl:link,site:host(link),linkOnly:true});saveRecipe(r);location.hash='#r-'+r.id};return}
+  m.innerHTML='<div class="status"><span class="spin"></span>Reading the recipe…</div>';$('#addUrlGo').disabled=true;
+  try{const j=await api('api/import/url',{url:link});const x=j.recipe;
+    const fields={};for(const k of ['title','description','ingredients','instructions','servings','yieldText','prepMin','cookMin','totalMin','tags','author','sourceUrl','site'])if(x[k]!=null)fields[k]=x[k];
+    if(x.found==='link')fields.linkOnly=true;
+    m.innerHTML='';$('#addUrl').value='';
+    openEditor(draft(fields),{imageUrl:(x.imageUrls||[])[0],dup:j.duplicate,back:'#add',
+      msg:x.found==='recipe'?`Read from ${x.site||'the page'}. Check it over and save.`:x.found==='partial'?'The page only had part of the recipe. Fill in the rest and save.':'This page doesn\'t publish its recipe in a readable way, so only the name and link were filled in. Type in the ingredients to use the shopping list, or save it as a link.'});
+  }catch(err){m.innerHTML=`<p class="warn">${esc(err.message)}</p><button class="btn alt sm" id="saveLinkOnly">Save it as a link anyway</button>`;
+    $('#saveLinkOnly').onclick=()=>{const r=draft({title:host(link),sourceUrl:link,site:host(link),linkOnly:true});saveRecipe(r);location.hash='#r-'+r.id}}
+  finally{$('#addUrlGo').disabled=false}
+}
+$('#addUrlGo').onclick=()=>importUrl($('#addUrl').value);
+$('#addUrl').onkeydown=e=>{if(e.key==='Enter')importUrl($('#addUrl').value)};
+$('#addTextGo').onclick=async()=>{const text=$('#addText').value.trim();if(!text){$('#addText').focus();return}
+  let x=null;if(server){try{x=(await api('api/import/text',{text})).recipe}catch(e){}}
+  if(!x){const ls=text.split('\n');x={title:ls[0].trim(),instructions:ls.slice(1).map(l=>l.trim()).filter(Boolean),ingredients:[]}}
+  $('#addText').value='';openEditor(draft({title:x.title,description:x.description||'',ingredients:x.ingredients||[],instructions:x.instructions||[],notes:x.notes||''}),{back:'#add',msg:'Check that the ingredients and steps landed in the right boxes, then save.'})};
+const photoRecipe=async cam=>{const ids=await addPhotos(cam,false);if(!ids.length)return;openEditor(draft({photos:ids}),{back:'#add',msg:'Photo added. Give it a name and save. Add the ingredients any time to use the shopping list.'})};
+$('#addPhotoCam').onclick=()=>photoRecipe(true);$('#addPhotoLib').onclick=()=>photoRecipe(false);
+
+// Nextcloud folder
+$('#ncBrowse').onclick=()=>browse($('#ncFolder').value||'/');
+async function browse(path){const el=$('#ncTree');el.innerHTML='<div class="status"><span class="spin"></span>Opening…</div>';
+  try{const j=await api('api/nextcloud/folders?path='+encodeURIComponent(path));const up=path.replace(/\/[^/]*\/?$/,'')||'/';
+    el.innerHTML=`<p class="hint">In <b>${esc(path)}</b> — tap a folder to open it, then "Index this folder".</p><ul class="flist">${path!=='/'?`<li><button data-dir="${esc(up)}">‹ Up</button></li>`:''}${j.folders.map(f=>`<li><button data-dir="${esc(f.path)}">📁 ${esc(f.name)}</button></li>`).join('')||'<li class="hint" style="padding:10px">No folders inside.</li>'}</ul>`;
+    $('#ncFolder').value=path}catch(e){el.innerHTML=`<p class="warn">${esc(e.message)}</p>`}}
+$('#ncTree').onclick=e=>{const b=e.target.closest('[data-dir]');if(b)browse(b.dataset.dir)};
+$('#ncGo').onclick=async()=>{try{const j=await api('api/index/nextcloud',{folder:$('#ncFolder').value.trim()||'/'});$('#ncTree').innerHTML='';showJob(j.job)}catch(e){showJobError(e.message)}};
+
+// links and bookmarks
+let bm=null; // {folders:[{path,links}]}
+function parseBookmarks(html){
+  const doc=new DOMParser().parseFromString(html,'text/html');const folders=new Map();
+  for(const a of doc.querySelectorAll('a[href]')){const href=a.getAttribute('href');if(!/^https?:/i.test(href))continue;
+    const path=[];let n=a.parentElement;
+    while(n){if(n.tagName==='DL'){let h=n.previousElementSibling;if(!h||h.tagName!=='H3')h=n.parentElement&&n.parentElement.querySelector(':scope > h3');if(h)path.unshift(h.textContent.trim())}n=n.parentElement}
+    const k=path.join(' › ')||'Bookmarks';if(!folders.has(k))folders.set(k,[]);folders.get(k).push(href)}
+  return[...folders].map(([path,links])=>({path,links}));
+}
+$('#bmPick').onclick=()=>$('#bmFile').click();
+$('#bmFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const text=await f.text();
+  if(/<a\s[^>]*href/i.test(text)){bm={folders:parseBookmarks(text)};
+    const guess=bm.folders.findIndex(x=>/recipe|cook|food|meal/i.test(x.path));
+    $('#bmFolders').innerHTML=`<label>Bookmark folders in ${esc(f.name)}</label><p class="hint" style="margin:0 0 6px">Pick the folders that hold recipes.</p>`+bm.folders.map((x,i)=>`<label class="check"><input type="checkbox" data-bm="${i}" ${guess<0||i===guess||/recipe|cook|food|meal/i.test(x.path)?'checked':''}> ${esc(x.path)} <span class="hint" style="margin:0">(${x.links.length})</span></label>`).join('');
+  }else{bm=null;$('#bmFolders').innerHTML='';$('#linksText').value=($('#linksText').value+'\n'+(text.match(/https?:\/\/[^\s"'<>,]+/g)||[]).join('\n')).trim()}
+  countLinks()};
+function chosenLinks(){const l=($('#linksText').value.match(/https?:\/\/[^\s"'<>]+/g)||[]);
+  if(bm)document.querySelectorAll('[data-bm]:checked').forEach(c=>l.push(...bm.folders[+c.dataset.bm].links));return[...new Set(l)]}
+function countLinks(){const n=chosenLinks().length;$('#linksCount').textContent=n?`${n} link${n===1?'':'s'}`:''}
+$('#linksText').oninput=countLinks;$('#bmFolders').onchange=countLinks;
+$('#linksGo').onclick=async()=>{const u=chosenLinks();if(!u.length){$('#linksCount').textContent='Paste links or choose a bookmarks file first.';return}
+  try{const j=await api('api/import/links',{urls:u});$('#linksText').value='';$('#bmFolders').innerHTML='';bm=null;countLinks();showJob(j.job)}catch(e){showJobError(e.message)}};
+
+// import progress
+let jobTimer=null;
+function showJobError(msg){const c=$('#jobCard');c.hidden=false;c.innerHTML=`<p class="warn" style="margin:0">${esc(msg)}</p>`;c.scrollIntoView({behavior:'smooth',block:'center'})}
+function showJob(j,quiet){
+  const c=$('#jobCard');if(!j)return;if(quiet&&!j.running&&c.hidden)return;
+  c.hidden=false;const pct=j.total?Math.round(j.done/j.total*100):0;const what=j.kind==='nextcloud'?'Indexing your Nextcloud folder':'Importing links';
+  c.innerHTML=`<h3>${j.running?what+'…':(j.error?'Import stopped':'Import finished')}</h3>
+  ${j.running?`<div class="bar"><i style="width:${pct}%"></i></div><p class="hint" style="overflow-wrap:anywhere">${j.done} of ${j.total||'?'}${j.current?' · '+esc(j.current):''}</p>`:''}
+  <p style="margin:6px 0">${j.added} added${j.skipped?` · ${j.skipped} already here or skipped`:''}${j.failed?` · ${j.failed} couldn't be read`:''}</p>
+  ${j.error?`<p class="warn">${esc(j.error)}</p>`:''}
+  ${j.messages&&j.messages.length?`<details><summary>Details</summary><ul class="msgs">${j.messages.map(m=>`<li>${esc(m)}</li>`).join('')}</ul></details>`:''}
+  ${!j.running?'<div class="row" style="margin-top:8px"><a class="btn alt sm" href="#recipes">See recipes</a><button class="link" id="jobHide">Dismiss</button></div>':''}`;
+  if(!quiet)c.scrollIntoView({behavior:'smooth',block:'center'});
+  clearTimeout(jobTimer);
+  if(j.running)jobTimer=setTimeout(async()=>{try{const r=await api('api/job');showJob(r.job,true);if(r.job&&!r.job.running)connectServer();else if(r.job&&r.job.added)sync()}catch(e){jobTimer=setTimeout(()=>showJob(j,true),4000)}},1500);
+}
+$('#jobCard').addEventListener('click',e=>{if(e.target.closest('#jobHide'))$('#jobCard').hidden=true});
+
+// ---------- shopping list ----------
+let listBusy=false;
+async function listOp(body,msgEl,okMsg){
+  if(!server){if(msgEl)msgEl.innerHTML='<p class="warn">The shopping list needs a connection to your server.</p>';return}
+  listBusy=true;if(msgEl)msgEl.innerHTML='<div class="status"><span class="spin"></span>Updating the list…</div>';
+  try{await sync();const st=await api('api/shopping',body);applyState(st);
+    if(msgEl)msgEl.innerHTML=okMsg?`<p class="hint">${esc(okMsg)} <a href="#list" style="color:var(--acc);font-weight:700">Open the list</a></p>`:'';
+    tasksNote(st)}
+  catch(e){if(msgEl)msgEl.innerHTML=`<p class="warn">${esc(e.message)}</p>`;else alert(e.message)}
+  finally{listBusy=false}
+}
+let lastTasks='';
+function tasksNote(st){if(st.tasksError)lastTasks=`<span class="warn" style="font-size:13px">Tasks.org: ${esc(st.tasksError)}</span>`;else if(st.tasks){const t=st.tasks,n=[];
+  if(t.created)n.push(`${t.created} sent`);if(t.updated)n.push(`${t.updated} updated`);if(t.deleted)n.push(`${t.deleted} removed`);if(t.imported)n.push(`${t.imported} new from Tasks.org`);if(t.checked)n.push(`${t.checked} checked off there`);
+  lastTasks=n.length?'Tasks.org: '+n.join(', '):'Tasks.org is up to date'}renderShop()}
+function renderShop(){
+  const el=$('#slist');const items=(shopping&&shopping.items)||[];const rs=((shopping&&shopping.recipes)||[]).map(e=>({e,r:findRecipe(e.id)})).filter(x=>x.r);
+  const left=items.filter(i=>!i.checked).length;const b=$('#listBadge');b.hidden=!left;b.textContent=left;
+  const tk=settings.tasksList&&nc.tasks;
+  $('#tasksState').innerHTML=tk?`→ ${esc(settings.tasksListName||'Tasks.org')}`:'';
+  let h=`<div class="row" style="flex-wrap:nowrap;margin:10px 0"><input id="extraIn" placeholder="Add an item, e.g. 2 lemons" aria-label="Add an item"><button class="btn" id="extraGo">Add</button></div>`;
+  if(rs.length)h+=`<details ${rs.length<=4?'open':''}><summary>For ${rs.length} recipe${rs.length===1?'':'s'}</summary>${rs.map(({e,r})=>`<div class="onlist"><a href="#r-${r.id}">${esc(r.title)}</a>
+    ${r.servings?`<div class="step"><button data-ls="${r.id}" data-d="-1" aria-label="Fewer servings of ${esc(r.title)}">−</button><span>${e.servings||r.servings} serv.</span><button data-ls="${r.id}" data-d="1" aria-label="More servings of ${esc(r.title)}">+</button></div>`:''}
+    <button class="x link del" data-lrm="${r.id}" aria-label="Take ${esc(r.title)} off the list" style="padding:0 6px">✕</button></div>`).join('')}</details>`;
+  if(!items.length){h+=`<div class="empty"><p>The list is empty.</p><p class="hint">Open a recipe and tap <b>Add to shopping list</b>. Ingredients from several recipes are added together.</p></div>`}
+  else{const groups=new Map();for(const i of items.filter(i=>!i.checked)){if(!groups.has(i.aisle))groups.set(i.aisle,[]);groups.get(i.aisle).push(i)}
+    const row=i=>`<div class="item ${i.checked?'done':''}"><input type="checkbox" id="it-${esc(i.id)}" data-chk="${esc(i.id)}" ${i.checked?'checked':''}>
+      <label for="it-${esc(i.id)}"><span>${esc(i.text||i.name)}</span>${(i.from||[]).length||i.note||i.staple||i.fromTasks?`<small>${esc([(i.from||[]).length?'For '+i.from.join(', '):'',i.note,i.fromTasks?'Added in Tasks.org':'',i.staple?'Usually on hand':''].filter(Boolean).join(' · '))}</small>`:''}</label>
+      <button class="x" data-del="${esc(i.key)}" aria-label="Remove ${esc(i.text||i.name)}">✕</button></div>`;
+    for(const[a,list]of groups)h+=`<h4 class="aisle">${esc(a)}</h4>`+list.map(row).join('');
+    const done=items.filter(i=>i.checked);
+    if(done.length)h+=`<h4 class="aisle" style="color:var(--mut);border-color:var(--line)">Checked off (${done.length})</h4>`+done.map(row).join('');
+    if(!left)h+=`<div class="note herb" style="margin-top:14px">All done.</div>`;
+  }
+  h+=`<div class="card" style="margin-top:20px">${tk?`<div class="row"><button class="btn herb" id="tkSync">Sync with Tasks.org</button><span class="hint" id="tkMsg" style="margin:0">${lastTasks||(shopping&&shopping.tasksSyncedAt?'Last synced '+new Date(shopping.tasksSyncedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'')}</span></div>
+    <p class="hint">${settings.tasksAuto!==false?'Changes are sent automatically. ':''}Items checked off here or in Tasks.org are checked off in both after a sync.</p>`
+    :`<p class="hint" style="margin:0">Want this list in Tasks.org? <a href="#settings" style="color:var(--acc);font-weight:700">Connect it in Settings</a>.</p>`}
+    ${items.length?`<div class="row" style="margin-top:12px"><button class="btn alt sm" id="clrChk" ${items.some(i=>i.checked)?'':'disabled'}>Clear checked</button><button class="btn alt sm" id="copyList">Copy as text</button><button class="btn del sm" id="clrAll">Clear the list</button></div>`:''}</div>`;
+  el.innerHTML=h;
+}
+let tkTimer=null;
+$('#slist').addEventListener('change',e=>{const c=e.target.closest('[data-chk]');if(!c||!shopping)return;const it=shopping.items.find(i=>i.id===c.dataset.chk);if(!it)return;
+  it.checked=c.checked;it.changed=Date.now();delete it.staple;touch(shopping);renderShop();
+  if(settings.tasksList&&nc.tasks&&settings.tasksAuto!==false){clearTimeout(tkTimer);tkTimer=setTimeout(tasksSync,4000)}});
+async function tasksSync(btn){if(!server)return;if(btn){btn.disabled=true;$('#tkMsg').textContent='Syncing…'}
+  try{await sync();const st=await api('api/tasks/sync',{});applyState(st);tasksNote(st)}catch(e){lastTasks=`<span class="warn" style="font-size:13px">${esc(e.message)}</span>`;renderShop()}}
+$('#slist').addEventListener('click',e=>{const t=e.target;
+  if(t.closest('#extraGo')){const v=$('#extraIn').value.trim();if(!v)return $('#extraIn').focus();return listOp({op:'extra',text:v})}
+  const ls=t.closest('[data-ls]');if(ls){const e2=(shopping.recipes||[]).find(x=>x.id===ls.dataset.ls),r=findRecipe(ls.dataset.ls);if(!e2||!r)return;return listOp({op:'add',recipe:r.id,servings:Math.max(1,(e2.servings||r.servings)+ +ls.dataset.d)})}
+  const lr=t.closest('[data-lrm]');if(lr)return listOp({op:'remove',recipe:lr.dataset.lrm});
+  const d=t.closest('[data-del]');if(d)return listOp({op:'delete-item',key:d.dataset.del});
+  if(t.closest('#tkSync'))return tasksSync(t.closest('#tkSync'));
+  if(t.closest('#clrChk'))return listOp({op:'clear-checked'});
+  const ca=t.closest('#clrAll');if(ca){if(!ca.dataset.sure){ca.dataset.sure=1;ca.textContent='Tap again to clear';return}return listOp({op:'clear-all'})}
+  if(t.closest('#copyList')){const items=shopping.items.filter(i=>!i.checked);const text=items.map(i=>'☐ '+(i.text||i.name)).join('\n');
+    if(navigator.share&&matchMedia('(hover:none)').matches)navigator.share({title:'Shopping list',text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>{t.textContent='Copied'}).catch(()=>{})}
+});
+$('#slist').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='extraIn'){e.preventDefault();$('#extraGo').click()}});
+
+// ---------- settings ----------
+async function renderTasksSettings(){
+  const el=$('#tkBody');
+  if(!nc.tasks){el.innerHTML=`<p class="hint" style="margin:0 0 8px">Tasks.org syncs with Nextcloud task lists. Once the server knows your Nextcloud login, this app keeps a list such as "Grocery" up to date, and Tasks.org shows it on your phone.</p>
+    <div class="note">On the server: <code>sudo nano /etc/recipe-box.env</code>, fill in NEXTCLOUD_URL, NEXTCLOUD_USER and NEXTCLOUD_PASSWORD (an app password), then <code>sudo systemctl restart recipe-box</code>. The README has the steps.</div>`;return}
+  el.innerHTML=`${settings.tasksList?`<p style="margin:0 0 6px">Sending to <b>${esc(settings.tasksListName||settings.tasksList)}</b>.</p>`:'<p class="hint" style="margin:0 0 6px">Pick the task list to use as your grocery list, or create one.</p>'}
+  <div id="tkLists"><button class="btn alt sm" id="tkFind">${settings.tasksList?'Change list':'Find my task lists'}</button></div>
+  <label class="check"><input type="checkbox" id="tkAuto" ${settings.tasksAuto!==false?'checked':''}> Sync automatically when the list changes</label>
+  <label class="check"><input type="checkbox" id="tkCats" ${settings.tasksCategories!==false?'checked':''}> Tag items with their aisle (Produce, Dairy…)</label>
+  <details><summary>Set up Tasks.org on your phone</summary><ol class="hint" style="padding-left:18px">
+  <li>In Tasks.org: Settings › Synchronization › Add account › CalDAV.</li>
+  <li>URL: <code>${esc((nc.url||'https://your-nextcloud')+'/remote.php/dav/calendars/'+'your-user/')}</code>. User: your Nextcloud user. Password: an app password.</li>
+  <li>Your grocery list appears in Tasks.org's side menu.</li></ol></details>`;
+}
+$('#tkBody').addEventListener('click',async e=>{const t=e.target;
+  if(t.closest('#tkFind')){const box=$('#tkLists');box.innerHTML='<div class="status"><span class="spin"></span>Looking…</div>';
+    try{const j=await api('api/tasks/lists');
+      box.innerHTML=`${j.lists.length?`<label for="tkSel">Task lists</label><select id="tkSel">${j.lists.map(l=>`<option value="${esc(l.href)}" ${l.href===settings.tasksList?'selected':''}>${esc(l.name)}${l.tasksOnly?'':' (calendar)'}</option>`).join('')}</select>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="tkUse">Use this list</button></div>`:'<p class="hint">No task lists yet.</p>'}
+        <label for="tkNew">Or create a new list</label><div class="row" style="flex-wrap:nowrap"><input id="tkNew" value="Grocery"><button class="btn alt sm" id="tkMake">Create</button></div><p class="hint" id="tkSetMsg"></p>`;
+    }catch(err){box.innerHTML=`<p class="warn">${esc(err.message)}</p><button class="btn alt sm" id="tkFind">Try again</button>`}return}
+  if(t.closest('#tkUse')){const s=$('#tkSel');settings={...settings,tasksList:s.value,tasksListName:s.options[s.selectedIndex].text.replace(/ \(calendar\)$/,'')};touch(settings);await sync();renderTasksSettings();tasksSync();return}
+  if(t.closest('#tkMake')){const name=$('#tkNew').value.trim()||'Grocery';$('#tkSetMsg').textContent='Creating…';
+    try{const j=await api('api/tasks/lists',{name});settings={...settings,tasksList:j.list.href,tasksListName:j.list.name};touch(settings);await sync();renderTasksSettings();tasksSync()}
+    catch(err){$('#tkSetMsg').textContent=err.message}}
+});
+$('#tkBody').addEventListener('change',e=>{if(e.target.id==='tkAuto'){settings={...settings,tasksAuto:e.target.checked};touch(settings)}if(e.target.id==='tkCats'){settings={...settings,tasksCategories:e.target.checked};touch(settings)}});
+$('#staplesSave').onclick=()=>{settings={...settings,staples:$('#staples').value.split(',').map(s=>s.trim()).filter(Boolean)};touch(settings);$('#staplesMsg').textContent='Saved. Applies to items added to the list from now on.'};
+$('#impBtn').onclick=()=>$('#imp').click();
+$('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const o=JSON.parse(await f.text());if(o.app!=='recipe-box'||!Array.isArray(o.records))throw 0;
+    const ids=new Set(recipes.map(s=>s.id));let n=0;for(const r of o.records)if(r&&typeof r.id==='string'&&r.id.startsWith('r-')&&!r.deleted&&!ids.has(r.id)){recipes.push(r);r.updatedAt=Date.now();dirty.add(r.id);n++}
+    persist();sync();render();$('#bkMsg').textContent=`Restored ${n} recipe${n===1?'':'s'}. Recipes already here were kept.`}
+  catch(err){$('#bkMsg').textContent='That file is not a Recipe Box backup.'}};
+
+// ---------- routing ----------
+function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  const tab={recipe:'recipes',edit:location.hash.includes('edit')&&editing&&editing.back==='#add'?'add':'recipes'}[v]||v;
+  document.querySelectorAll('nav a').forEach(a=>{a.classList.toggle('on',a.dataset.tab===tab);a.toggleAttribute('aria-current',a.dataset.tab===tab)})}
+function route(){const h=location.hash.slice(1);
+  if(h==='edit'){if(editing)return show('edit');location.hash='#recipes';return}
+  if(editing){editing=null}
+  if(h.startsWith('r-')){show('recipe');renderDetail(h.slice(2));scrollTo(0,0);return}
+  const v=['recipes','add','list','settings'].includes(h)?h:'recipes';show(v);render();if(v!=='recipes')scrollTo(0,0)}
+addEventListener('hashchange',route);
+function render(){
+  renderFilters();renderList();renderShop();
+  if(location.hash.startsWith('#r-')&&!cookForm&&document.activeElement?.closest?.('#detail')==null)renderDetail(location.hash.slice(3));
+  $('#ncOff').hidden=!!nc.files;$('#ncOn').hidden=!nc.files;if(settings.recipeFolder&&document.activeElement!==$('#ncFolder')&&$('#ncFolder').value==='/Recipes')$('#ncFolder').value=settings.recipeFolder;
+  if(document.activeElement!==$('#staples'))$('#staples').value=(settings.staples||['water','salt','black pepper','salt and pepper','ice']).join(', ');
+  if(!$('#tkLists')||!$('#tkSel'))renderTasksSettings();
+  $('#devInfo').textContent=`${live().length} recipes · ${server?'connected to your server':'offline'} · works offline and syncs when it reconnects.${photoMode==='jpeg-only'?' Pillow is not installed on the server, so only JPEG photos from websites are kept.':''}`;
+}
+
+// photo viewer
+let vDelete=null;
+async function openViewer(pid,onDelete,caption){vDelete=onDelete;$('#vImg').src=await photoSrc(pid)||'';$('#vImg').alt=caption||'';$('#vCap').textContent=caption||'';$('#vDel').hidden=!onDelete;$('#vDel').textContent='Delete photo';delete $('#vDel').dataset.sure;$('#viewer').hidden=false;$('#vClose').focus()}
+function closeViewer(){$('#viewer').hidden=true;$('#vImg').removeAttribute('src');vDelete=null}
+$('#vClose').onclick=closeViewer;
+$('#vDel').onclick=function(){if(!this.dataset.sure){this.dataset.sure=1;this.textContent='Tap again to delete';return}const f=vDelete;closeViewer();f&&f()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#viewer').hidden)closeViewer()});
+
+// shared from another app (Android: Share > Recipe Box)
+const qs=new URLSearchParams(location.search);const shared=qs.get('url')||((qs.get('text')||'').match(/https?:\/\/\S+/)||[])[0];
+if(shared){history.replaceState(null,'',location.pathname+'#add');}
+route();
+connectServer().then(()=>{if(shared){location.hash='#add';$('#addUrl').value=shared;importUrl(shared)}});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[Unit]
+Description=Recipe Box sync server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=recipebox
+Group=recipebox
+WorkingDirectory=/opt/recipe-box
+EnvironmentFile=/etc/recipe-box.env
+Environment=RECIPE_DB=/var/lib/recipe-box/recipes.db
+ExecStart=/usr/bin/python3 /opt/recipe-box/server.py
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/recipe-box
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
