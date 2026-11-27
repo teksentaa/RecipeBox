@@ -407,7 +407,7 @@ def item_id(key):
     return "i-" + hashlib.sha1(key.encode()).hexdigest()[:12]
 
 
-def rebuild(shopping, recipes, staples=None, now=None):
+def rebuild(shopping, recipes, staples=None, now=None, in_pantry=None):
     """Recomputes shopping['items'] from shopping['recipes'] ({id, servings}) and shopping['extra'] (typed lines).
 
     Keeps each item's checked state and Tasks.org task. Items that disappear and were already sent to
@@ -442,7 +442,7 @@ def rebuild(shopping, recipes, staples=None, now=None):
         prev = old.pop(it["key"], None)
         it["id"] = item_id(it["key"])
         if prev:
-            for k in ("checked", "changed", "uid", "href", "etag", "remoteText", "dismissed", "staple"):
+            for k in ("checked", "changed", "uid", "href", "etag", "remoteText", "dismissed", "staple", "inPantry"):
                 if k in prev:
                     it[k] = prev[k]
             if prev.get("aisleSet"):
@@ -454,6 +454,10 @@ def rebuild(shopping, recipes, staples=None, now=None):
             it["changed"] = now
             if it["checked"]:
                 it["staple"] = True
+            elif in_pantry:
+                have = in_pantry(it["key"])
+                if have:
+                    it["checked"], it["inPantry"] = True, have
         items.append(it)
     for prev in old.values():  # remote-only items (added in Tasks.org) stay until checked and cleared
         if prev.get("fromTasks") and prev.get("key") not in done:

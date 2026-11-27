@@ -30,6 +30,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import groceries
 import indexer
 import nextcloud
+import pantry
 import recipeparse
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -72,7 +73,36 @@ def connect():
     con = sqlite3.connect(DB_PATH, timeout=15)
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, updated REAL NOT NULL, body TEXT NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, fetched REAL NOT NULL, body TEXT NOT NULL)")
     return con
+
+
+def cache_get(k, ttl=90 * 86400):
+    con = sqlite3.connect(DB_PATH, timeout=15)
+    try:
+        row = con.execute("SELECT fetched, body FROM cache WHERE k=?", (k,)).fetchone()
+    finally:
+        con.close()
+    return row[1] if row and time.time() - row[0] < ttl else None
+
+
+def cache_put(k, body):
+    with _lock:
+        con = sqlite3.connect(DB_PATH, timeout=15)
+        try:
+            con.execute("INSERT OR REPLACE INTO cache (k, fetched, body) VALUES (?, ?, ?)", (k, time.time(), body))
+            con.commit()
+        finally:
+            con.close()
+
+
+def all_pantry(con):
+    return [json.loads(b) for (b,) in con.execute("SELECT body FROM records WHERE id LIKE 'k-%'")]
+
+
+def pantry_lookup(con):
+    have = pantry.on_hand(all_pantry(con))
+    return lambda key: pantry.pantry_match(key, have)
 
 
 def get_record(con, rid):
@@ -102,18 +132,21 @@ def settings_of(con):
 
 
 def read_state(con):
-    recipes, settings, shopping = [], None, None
+    recipes, settings, shopping, items = [], None, None, []
     for (body,) in con.execute("SELECT body FROM records ORDER BY updated DESC"):
         rec = json.loads(body)
         if rec.get("id") == "settings":
             settings = rec
         elif rec.get("id") == "shopping":
             shopping = rec
+        elif str(rec.get("id")).startswith("k-"):
+            items.append(rec)
         else:
             recipes.append(rec)
     job = _job["job"]
     return {
-        "recipes": recipes, "settings": settings, "shopping": shopping, "time": time.time() * 1000,
+        "recipes": recipes, "settings": settings, "shopping": shopping, "pantry": items, "time": time.time() * 1000,
+        "reader": pantry.status(),
         "nextcloud": {"files": FILES.files_ready, "tasks": TASKS.tasks_ready, "url": FILES.base,
                       "server": "custom" if env("CALDAV_URL") else "nextcloud"},
         "job": job.as_dict() if job else None,
@@ -155,7 +188,7 @@ def merge(con, records):
         if not isinstance(rec, dict):
             continue
         rid = str(rec.get("id", ""))
-        if not rid or len(rid) > 80 or not (rid in ("settings", "shopping") or rid.startswith("r-")):
+        if not rid or len(rid) > 80 or not (rid in ("settings", "shopping") or rid.startswith(("r-", "k-"))):
             continue
         try:
             updated = float(rec.get("updatedAt") or 0)
@@ -171,6 +204,8 @@ def merge(con, records):
                     else:
                         put_record(con, out)
             continue
+        if rid.startswith("k-") and not rec.get("deleted"):
+            rec["key"] = pantry.item_key(rec.get("name", ""))
         row = con.execute("SELECT updated FROM records WHERE id=?", (rid,)).fetchone()
         if row is None or updated > row[0]:
             con.execute("INSERT OR REPLACE INTO records (id, updated, body) VALUES (?, ?, ?)", (rid, updated, json.dumps(rec)))
@@ -299,11 +334,29 @@ def shopping_op(body):
                         shop["items"] = [i for i in shop["items"] if i.get("key") != key]
             elif op == "clear-checked":
                 groceries.clear_checked(shop)
+            elif op == "to-pantry":
+                bought = []
+                for it in shop.get("items") or []:
+                    if it.get("checked") and not it.get("staple") and not it.get("inPantry") and not it.get("dismissed"):
+                        qty, unit, size = 1, "", ""
+                        if it.get("unit") in ("lb", "kg"):
+                            qty, unit = it.get("qty") or 1, it["unit"]
+                        elif it.get("unit") in (None, "") and it.get("qty"):
+                            qty = max(1, round(it["qty"]))
+                        elif it.get("qty") and it.get("unit"):
+                            size = groceries.text_of({"qty": it["qty"], "qty2": None, "unit": it["unit"], "name": ""}).strip()
+                        name = it.get("name") or it.get("text")
+                        bought.append({"name": name[:1].upper() + name[1:], "qty": qty, "unit": unit, "size": size, "boughtAt": time.strftime("%Y-%m-%d")})
+                changed, _ = pantry.add_to_inventory(all_pantry(con), bought)
+                for r in changed:
+                    put_record(con, r)
+                groceries.clear_checked(shop)
+                body["_moved"] = len(bought)
             elif op == "clear-all":
                 groceries.clear_all(shop)
             elif op != "rebuild":
                 raise ValueError("Unknown list action")
-            groceries.rebuild(shop, recipes, settings.get("staples"))
+            groceries.rebuild(shop, recipes, settings.get("staples"), in_pantry=pantry_lookup(con))
             put_record(con, shop)
             con.commit()
         finally:
@@ -341,6 +394,24 @@ def tasks_sync():
             finally:
                 con.close()
     return stats
+
+
+def annotate(items):
+    """Adds where each item would go and how many are already on hand."""
+    with _lock:
+        con = connect()
+        try:
+            stock = [x for x in all_pantry(con) if not x.get("deleted")]
+        finally:
+            con.close()
+    for it in items:
+        it.setdefault("location", pantry.location_for(it.get("name", "")))
+        if it.get("location") not in pantry.LOCATIONS:
+            it["location"] = pantry.location_for(it.get("name", ""))
+        k = pantry.item_key(it.get("name", ""))
+        m = next((x for x in stock if (it.get("barcode") and x.get("barcode") == it["barcode"]) or (x.get("key") == k and x.get("location") == it["location"])), None)
+        if m:
+            it["have"], it["match"] = m.get("qty"), m["id"]
 
 
 # ---------------------------------------------------------------- HTTP
@@ -396,6 +467,22 @@ class Handler(SimpleHTTPRequestHandler):
         if url.path == "/api/job":
             j = _job["job"]
             return self.send_json({"job": j.as_dict() if j else None})
+        if url.path == "/api/pantry/match":
+            rid = (urllib.parse.parse_qs(url.query).get("recipe") or [""])[0]
+            with _lock:
+                con = connect()
+                try:
+                    r = get_record(con, rid)
+                    look = pantry_lookup(con)
+                finally:
+                    con.close()
+            if not r:
+                return self.send_json({"error": "not found"}, 404)
+            out = []
+            for line in r.get("ingredients") or []:
+                pr = groceries.parse(line) if isinstance(line, str) and not line.strip().endswith(":") else None
+                out.append(look(groceries.key_name(pr["name"])) if pr and pr["name"] else 0)
+            return self.send_json({"have": out})
         if url.path == "/api/tasks/lists":
             try:
                 return self.send_json({"lists": TASKS.task_lists()})
@@ -536,7 +623,40 @@ class Handler(SimpleHTTPRequestHandler):
                     stats = shopping_op(body)
                 except nextcloud.DavError as e:
                     err = str(e)
-                return self.state({"tasks": stats, "tasksError": err})
+                return self.state({"tasks": stats, "tasksError": err, "moved": body.get("_moved")})
+
+            if p == "/api/pantry/receipt":
+                imgs = body.get("images")
+                if not isinstance(imgs, list) or not imgs or not all(isinstance(x, str) for x in imgs):
+                    return self.send_json({"error": "Send the receipt as photos"}, 400)
+                out = pantry.read_receipt(imgs[:6])
+                annotate(out["items"])
+                return self.send_json(out)
+
+            if p == "/api/pantry/item":
+                imgs = [x for x in body.get("images") or [] if isinstance(x, str)][:2]
+                if not imgs and not body.get("code"):
+                    return self.send_json({"error": "Send a photo or a barcode"}, 400)
+                out = pantry.read_item(imgs, str(body.get("code") or ""), cache_get, cache_put)
+                if out.get("name"):
+                    annotate([out])
+                return self.send_json(out)
+
+            if p == "/api/pantry/add":
+                incoming = [x for x in body.get("items") or [] if isinstance(x, dict)][:200]
+                for x in incoming:
+                    x.setdefault("store", body.get("store") or "")
+                    x.setdefault("boughtAt", body.get("date") or "")
+                with _lock:
+                    con = connect()
+                    try:
+                        changed, merged = pantry.add_to_inventory(all_pantry(con), incoming)
+                        for r in changed:
+                            put_record(con, r)
+                        con.commit()
+                    finally:
+                        con.close()
+                return self.state({"added": len(changed) - merged, "merged": merged})
 
             if p == "/api/tasks/sync":
                 try:

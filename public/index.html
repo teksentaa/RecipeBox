@@ -21,8 +21,8 @@ header{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-are
 main{max-width:680px;margin:0 auto;padding:18px}
 .view{display:none}.view.on{display:block}
 .lead{color:var(--mut);margin:0 0 16px}
-nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;min-height:56px}
+nav{position:fixed;inset:auto 0 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--mut);text-decoration:none;font-size:12.5px;font-weight:600;min-height:56px}
 nav a.on{color:var(--acc)}nav svg{width:22px;height:22px}
 .badge{position:absolute;top:5px;left:calc(50% + 6px);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--acc);color:var(--bg);font-size:12px;line-height:19px;text-align:center}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -119,6 +119,24 @@ img.missing{min-height:40px}
 details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;display:flex;align-items:center}
 .fav{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-size:22px;cursor:pointer;color:var(--mut);flex:none}
 .fav.on{color:var(--acc);border-color:var(--acc)}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.act{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:12px 6px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--acc);min-height:84px;justify-content:center}
+.act svg{width:28px;height:28px}.act:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.pi .pth{width:46px;height:46px;border-radius:10px;object-fit:cover;background:var(--accbg);display:flex;align-items:center;justify-content:center;color:var(--acc);font:600 18px Fraunces,serif}
+.pi button.nm{all:unset;cursor:pointer;display:block;overflow-wrap:anywhere}.pi button.nm:focus-visible{outline:3px solid var(--gold)}
+.pi .nm b{font-weight:600}.pi small{display:block;font-size:13px;color:var(--mut)}
+.pi.out{opacity:.75}
+.exp{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:light-dark(#fdf0d2,#3a2c0c);color:light-dark(#8a5a00,#f5c451);margin-left:4px}
+.exp.bad{background:light-dark(#fbe1de,#3d1714);color:var(--red)}
+.rv{border-bottom:1px solid var(--line);padding:10px 0}
+.rv .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.rv .bot{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;margin:8px 0 0 32px}
+.rv input,.rv select{min-height:42px;padding:8px 10px}
+.rv.off .top input[type=text],.rv.off .bot{opacity:.45}
+.shots{display:flex;gap:8px;overflow-x:auto;margin:8px 0}.shots img{height:120px;border-radius:10px;border:1px solid var(--line)}
+.ingr li.have::after{content:" ✓ in pantry";color:var(--herb);font-size:13px;font-weight:700;white-space:nowrap}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.sugg button{min-height:36px;padding:0 12px;border-radius:99px;border:1.5px dashed var(--acc);background:none;color:var(--acc);font:600 14px Figtree,sans-serif;cursor:pointer}
 </style>
 </head>
 <body>
@@ -176,6 +194,20 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
   <div class="card" id="jobCard" hidden></div>
 </section>
 
+<section class="view" id="v-pantry">
+  <div class="dtop" style="margin:0 0 6px"><h2 style="margin:0">Pantry</h2><span class="hint" id="pCount"></span></div>
+  <div class="acts">
+    <button class="act" id="pReceipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Scan a receipt</button>
+    <button class="act" id="pPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo of an item</button>
+    <button class="act" id="pManual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add by hand</button>
+  </div>
+  <div class="tools" style="grid-template-columns:1fr"><input type="search" id="pq" placeholder="Search the pantry" aria-label="Search the pantry"></div>
+  <div class="chips" id="pFilters" role="group" aria-label="Filter pantry"></div>
+  <div id="plist"></div>
+</section>
+<section class="view" id="v-scan"><div id="scan"></div></section>
+<section class="view" id="v-item"><div id="itemEd"></div></section>
+
 <section class="view" id="v-list">
   <div class="dtop" style="margin:0 0 4px"><h2 style="margin:0">Shopping list</h2><span class="hint" id="tasksState"></span></div>
   <div id="slist"></div>
@@ -206,6 +238,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
 <nav>
   <a href="#recipes" data-tab="recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Recipes</a>
   <a href="#add" data-tab="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</a>
+  <a href="#pantry" data-tab="pantry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h14v18H5zM5 9h14M5 15h14"/><path d="M9 6h1M9 12h1M9 18h1" stroke-linecap="round"/></svg>Pantry</a>
   <a href="#list" data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/></svg>List<span class="badge" id="listBadge" hidden></span></a>
   <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</a>
 </nav>
@@ -227,22 +260,22 @@ const D=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||
 const rid=()=>'r-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 // recipes: live records. tombs: deleted markers kept until the server has them. dirty: ids changed here and not yet synced.
-let recipes=[],tombs=[],dirty=new Set(),settings={id:'settings',updatedAt:0},shopping=null;
+let recipes=[],pitems=[],tombs=[],dirty=new Set(),settings={id:'settings',updatedAt:0},shopping=null,reader={ocr:true};
 let server=false,nc={files:false,tasks:false},syncing=null,photoMode='pillow';
-try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.recipes)recipes=o.recipes;if(o.tombs)tombs=o.tombs;if(o.dirty)dirty=new Set(o.dirty);
+try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.recipes)recipes=o.recipes;if(o.pitems)pitems=o.pitems;if(o.tombs)tombs=o.tombs;if(o.dirty)dirty=new Set(o.dirty);
   if(o.settings)settings={...settings,...o.settings,id:'settings'};if(o.shopping)shopping=o.shopping;if(o.nc)nc=o.nc}catch(e){}
-function persist(){try{localStorage.setItem(LS,JSON.stringify({recipes,tombs,settings,shopping,dirty:[...dirty],nc}))}catch(e){alert('Could not save. Your browser storage may be full.')}}
+function persist(){try{localStorage.setItem(LS,JSON.stringify({recipes,pitems,tombs,settings,shopping,dirty:[...dirty],nc}))}catch(e){alert('Could not save. Your browser storage may be full.')}}
 function touch(rec){rec.updatedAt=Math.max(Date.now(),(rec.updatedAt||0)+1);dirty.add(rec.id);persist();sync()}
 
 // ---------- sync with the home server ----------
 function setSync(t,bad){const el=$('#sync');el.textContent=t;el.style.color=bad?'var(--red)':'var(--mut)'}
-function findRec(id){return id==='settings'?settings:id==='shopping'?shopping:recipes.find(s=>s.id===id)||tombs.find(s=>s.id===id)}
+function findRec(id){return id==='settings'?settings:id==='shopping'?shopping:recipes.find(s=>s.id===id)||pitems.find(s=>s.id===id)||tombs.find(s=>s.id===id)}
 function applyState(st){
   const local=new Map([...dirty].map(id=>[id,findRec(id)]).filter(([,r])=>r));
-  const next=[],nextTombs=[];
-  for(const r of st.recipes){const mine=local.get(r.id);const use=mine&&(mine.updatedAt||0)>(r.updatedAt||0)?mine:r;(use.deleted?nextTombs:next).push(use);local.delete(r.id)}
-  for(const[id,r]of local)if(id!=='settings'&&id!=='shopping')(r.deleted?nextTombs:next).push(r);
-  recipes=next;tombs=nextTombs.filter(t=>dirty.has(t.id));
+  const next=[],nextP=[],nextTombs=[];
+  for(const r of [...st.recipes,...(st.pantry||[])]){const mine=local.get(r.id);const use=mine&&(mine.updatedAt||0)>(r.updatedAt||0)?mine:r;(use.deleted?nextTombs:use.id.startsWith('k-')?nextP:next).push(use);local.delete(r.id)}
+  for(const[id,r]of local)if(id!=='settings'&&id!=='shopping')(r.deleted?nextTombs:id.startsWith('k-')?nextP:next).push(r);
+  recipes=next;pitems=nextP;tombs=nextTombs.filter(t=>dirty.has(t.id));if(st.reader)reader=st.reader;
   if(st.settings&&(!dirty.has('settings')||(st.settings.updatedAt||0)>=(settings.updatedAt||0)))settings={...settings,...st.settings,id:'settings'};
   if(st.shopping&&(!dirty.has('shopping')||!shopping||(st.shopping.updatedAt||0)>=(shopping.updatedAt||0)))shopping=st.shopping;
   if(st.nextcloud)nc=st.nextcloud;if(st.photos)photoMode=st.photos;
@@ -276,7 +309,7 @@ async function api(path,body,method){
 }
 addEventListener('online',()=>connectServer());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')connectServer()});
-setInterval(()=>{if(document.visibilityState==='visible'&&!editing)connectServer()},60000);
+setInterval(()=>{if(document.visibilityState==='visible'&&!editing&&!pScan&&!pEdit)connectServer()},60000);
 
 // ---------- photos ----------
 // Each photo is a JPEG kept on this device (IndexedDB) until it's uploaded to the server by id.
@@ -423,7 +456,12 @@ function renderDetail(id){
     main.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();galGo(galIndex+(e.key==='ArrowRight'?1:-1),items.length)}};
   }
   if(cookForm)openCookForm(r,cookForm.entry,true);
+  if(server&&ing.length&&pitems.length)markPantry(r.id);
 }
+async function markPantry(id){try{const j=await api('api/pantry/match?recipe='+encodeURIComponent(id));if(detailId!==id)return;
+  const lis=[...document.querySelectorAll('#detail .ingr li')];let n=0,tot=0;
+  lis.forEach((li,i)=>{if(li.classList.contains('sec'))return;tot++;if(j.have[i]){li.classList.add('have');n++}});
+  const h=document.querySelector('#detail .ingr')?.previousElementSibling;if(h&&n&&!h.querySelector('.hint'))h.insertAdjacentHTML('beforeend',`<span class="hint" style="margin:0">${n} of ${tot} in your pantry</span>`)}catch(e){}}
 function galGo(i,n){const main=$('#galMain');if(!main||!n)return;galIndex=(i+n)%n;main.scrollTo({left:galIndex*main.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   document.querySelectorAll('.galthumbs [data-go]').forEach(b=>b.classList.toggle('on',+b.dataset.go===galIndex))}
 function openCookForm(r,entry,restore){
@@ -618,6 +656,7 @@ async function listOp(body,msgEl,okMsg){
   if(!server){if(msgEl)msgEl.innerHTML='<p class="warn">The shopping list needs a connection to your server.</p>';return}
   listBusy=true;if(msgEl)msgEl.innerHTML='<div class="status"><span class="spin"></span>Updating the list…</div>';
   try{await sync();const st=await api('api/shopping',body);applyState(st);
+    if(st.moved)lastTasks=`${st.moved} item${st.moved===1?'':'s'} put in the pantry. `+lastTasks;
     if(msgEl)msgEl.innerHTML=okMsg?`<p class="hint">${esc(okMsg)} <a href="#list" style="color:var(--acc);font-weight:700">Open the list</a></p>`:'';
     tasksNote(st)}
   catch(e){if(msgEl)msgEl.innerHTML=`<p class="warn">${esc(e.message)}</p>`;else alert(e.message)}
@@ -639,7 +678,7 @@ function renderShop(){
   if(!items.length){h+=`<div class="empty"><p>The list is empty.</p><p class="hint">Open a recipe and tap <b>Add to shopping list</b>. Ingredients from several recipes are added together.</p></div>`}
   else{const groups=new Map();for(const i of items.filter(i=>!i.checked)){if(!groups.has(i.aisle))groups.set(i.aisle,[]);groups.get(i.aisle).push(i)}
     const row=i=>`<div class="item ${i.checked?'done':''}"><input type="checkbox" id="it-${esc(i.id)}" data-chk="${esc(i.id)}" ${i.checked?'checked':''}>
-      <label for="it-${esc(i.id)}"><span>${esc(i.text||i.name)}</span>${(i.from||[]).length||i.note||i.staple||i.fromTasks?`<small>${esc([(i.from||[]).length?'For '+i.from.join(', '):'',i.note,i.fromTasks?'Added in Tasks.org':'',i.staple?'Usually on hand':''].filter(Boolean).join(' · '))}</small>`:''}</label>
+      <label for="it-${esc(i.id)}"><span>${esc(i.text||i.name)}</span>${(i.from||[]).length||i.note||i.staple||i.fromTasks||i.inPantry?`<small>${esc([(i.from||[]).length?'For '+i.from.join(', '):'',i.note,i.fromTasks?'Added in Tasks.org':'',i.staple?'Usually on hand':'',i.inPantry?`In your pantry (${i.inPantry})`:''].filter(Boolean).join(' · '))}</small>`:''}</label>
       <button class="x" data-del="${esc(i.key)}" aria-label="Remove ${esc(i.text||i.name)}">✕</button></div>`;
     for(const[a,list]of groups)h+=`<h4 class="aisle">${esc(a)}</h4>`+list.map(row).join('');
     const done=items.filter(i=>i.checked);
@@ -649,7 +688,7 @@ function renderShop(){
   h+=`<div class="card" style="margin-top:20px">${tk?`<div class="row"><button class="btn herb" id="tkSync">Sync with Tasks.org</button><span class="hint" id="tkMsg" style="margin:0">${lastTasks||(shopping&&shopping.tasksSyncedAt?'Last synced '+new Date(shopping.tasksSyncedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'')}</span></div>
     <p class="hint">${settings.tasksAuto!==false?'Changes are sent automatically. ':''}Items checked off here or in Tasks.org are checked off in both after a sync.</p>`
     :`<p class="hint" style="margin:0">Want this list in Tasks.org? <a href="#settings" style="color:var(--acc);font-weight:700">Connect it in Settings</a>.</p>`}
-    ${items.length?`<div class="row" style="margin-top:12px"><button class="btn alt sm" id="clrChk" ${items.some(i=>i.checked)?'':'disabled'}>Clear checked</button><button class="btn alt sm" id="copyList">Copy as text</button><button class="btn del sm" id="clrAll">Clear the list</button></div>`:''}</div>`;
+    ${items.length?`<div class="row" style="margin-top:12px"><button class="btn alt sm" id="toPantry" ${items.some(i=>i.checked&&!i.staple&&!i.inPantry)?'':'disabled'}>Put checked in pantry</button><button class="btn alt sm" id="clrChk" ${items.some(i=>i.checked)?'':'disabled'}>Clear checked</button><button class="btn alt sm" id="copyList">Copy as text</button><button class="btn del sm" id="clrAll">Clear the list</button></div>`:''}</div>`;
   el.innerHTML=h;
 }
 let tkTimer=null;
@@ -665,6 +704,7 @@ $('#slist').addEventListener('click',e=>{const t=e.target;
   const d=t.closest('[data-del]');if(d)return listOp({op:'delete-item',key:d.dataset.del});
   if(t.closest('#tkSync'))return tasksSync(t.closest('#tkSync'));
   if(t.closest('#clrChk'))return listOp({op:'clear-checked'});
+  if(t.closest('#toPantry'))return listOp({op:'to-pantry'});
   const ca=t.closest('#clrAll');if(ca){if(!ca.dataset.sure){ca.dataset.sure=1;ca.textContent='Tap again to clear';return}return listOp({op:'clear-all'})}
   if(t.closest('#copyList')){const items=shopping.items.filter(i=>!i.checked);const text=items.map(i=>'☐ '+(i.text||i.name)).join('\n');
     if(navigator.share&&matchMedia('(hover:none)').matches)navigator.share({title:'Shopping list',text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>{t.textContent='Copied'}).catch(()=>{})}
@@ -706,18 +746,162 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
     persist();sync();render();$('#bkMsg').textContent=`Restored ${n} recipe${n===1?'':'s'}. Recipes already here were kept.`}
   catch(err){$('#bkMsg').textContent='That file is not a Recipe Box backup.'}};
 
+// ---------- pantry ----------
+const LOCS=['Pantry','Fridge','Freezer','Spice rack','Household','Other'];
+let pFilter='all',pScan=null,pEdit=null;
+const livePantry=()=>pitems.filter(x=>!x.deleted);
+const qtyTxt=x=>{const q=+x.qty||0;return x.unit?`${+q.toFixed(2)} ${x.unit}`:String(+q.toFixed(2))};
+function daysLeft(d){if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((D(d)-t)/864e5)}
+function expBadge(x){const n=daysLeft(x.expires);if(n==null||n>7)return'';return`<span class="exp ${n<0?'bad':''}">${n<0?'Expired':n===0?'Use today':n===1?'Use by tomorrow':`Use within ${n} days`}</span>`}
+function renderPantry(){
+  const all=livePantry();$('#pCount').textContent=all.length?`${all.filter(x=>+x.qty>0).length} items on hand`:'';
+  const counts=new Map(LOCS.map(l=>[l,all.filter(x=>x.location===l&&+x.qty>0).length]));
+  const low=all.filter(x=>x.low||+x.qty<=0).length,exp=all.filter(x=>+x.qty>0&&daysLeft(x.expires)!=null&&daysLeft(x.expires)<=7).length;
+  const f=[['all','All'],...LOCS.filter(l=>counts.get(l)).map(l=>[l,`${l} (${counts.get(l)})`]),...(exp?[['exp',`Use soon (${exp})`]]:[]),...(low?[['low',`Low or out (${low})`]]:[])];
+  if(!f.some(x=>x[0]===pFilter))pFilter='all';
+  $('#pFilters').innerHTML=all.length?f.map(([k,l])=>`<button data-pf="${esc(k)}" class="${pFilter===k?'on':''}" aria-pressed="${pFilter===k}">${esc(l)}</button>`).join(''):'';
+  const el=$('#plist');
+  if(!all.length){el.innerHTML=`<div class="empty"><p>Your pantry is empty.</p><p class="hint">Scan a grocery receipt to add everything you bought at once, photograph an item (the barcode is looked up), or add things by hand.</p></div>`;return}
+  const q=$('#pq').value.trim().toLowerCase();
+  let list=all.filter(x=>!q||[x.name,x.brand,x.location,x.notes].join(' ').toLowerCase().includes(q));
+  if(LOCS.includes(pFilter))list=list.filter(x=>x.location===pFilter);
+  else if(pFilter==='low')list=list.filter(x=>x.low||+x.qty<=0);
+  else if(pFilter==='exp')list=list.filter(x=>+x.qty>0&&daysLeft(x.expires)!=null&&daysLeft(x.expires)<=7).sort((a,b)=>a.expires.localeCompare(b.expires));
+  const row=x=>{const out=+x.qty<=0;const sub=[x.brand,x.size,x.low&&!out?'Running low':''].filter(Boolean).join(' · ');
+    return`<div class="pi ${out?'out':''}">${x.photo?pimg(x.photo,'pth',''):`<span class="pth" aria-hidden="true">${esc((x.name||'?')[0].toUpperCase())}</span>`}
+    <button class="nm" data-pedit="${x.id}"><b>${esc(x.name)}</b>${expBadge(x)}${sub?`<small>${esc(sub)}</small>`:''}</button>
+    ${out?`<div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn alt sm" data-plist="${x.id}">To list</button><button class="x link del" data-prm="${x.id}" aria-label="Remove ${esc(x.name)}" style="padding:0 8px">✕</button></div>`
+      :`<div class="step"><button data-pq="${x.id}" data-d="-1" aria-label="One less ${esc(x.name)}">−</button><span>${esc(qtyTxt(x))}</span><button data-pq="${x.id}" data-d="1" aria-label="One more ${esc(x.name)}">+</button></div>`}</div>`};
+  if(!list.length){el.innerHTML='<div class="empty">Nothing matches.</div>';return}
+  let h='';
+  if(pFilter==='exp'||pFilter==='low')h=list.map(row).join('');
+  else{for(const l of LOCS){const g=list.filter(x=>x.location===l&&+x.qty>0).sort((a,b)=>a.name.localeCompare(b.name));if(g.length&&!LOCS.includes(pFilter))h+=`<h4 class="aisle">${esc(l)}</h4>`;h+=g.map(row).join('')}
+    const out=list.filter(x=>+x.qty<=0);if(out.length)h+=`<h4 class="aisle" style="color:var(--mut);border-color:var(--line)">Used up (${out.length})</h4>`+out.map(row).join('')}
+  el.innerHTML=h;hydrate(el);
+}
+$('#pq').oninput=renderPantry;
+$('#pFilters').onclick=e=>{const b=e.target.closest('[data-pf]');if(b){pFilter=b.dataset.pf;renderPantry()}};
+function savePItem(x){const i=pitems.findIndex(y=>y.id===x.id);if(i>=0)pitems[i]=x;else pitems.push(x);touch(x)}
+$('#plist').addEventListener('click',e=>{const t=e.target;
+  const qb=t.closest('[data-pq]');if(qb){const x=pitems.find(y=>y.id===qb.dataset.pq);if(!x)return;const step=x.unit==='lb'||x.unit==='kg'?.5:1;
+    const q=Math.max(0,Math.round(((+x.qty||0)+step*+qb.dataset.d)*100)/100);savePItem({...x,qty:q});renderPantry();return}
+  const ed=t.closest('[data-pedit]');if(ed){const x=pitems.find(y=>y.id===ed.dataset.pedit);if(x)openItem(x);return}
+  const ls=t.closest('[data-plist]');if(ls){const x=pitems.find(y=>y.id===ls.dataset.plist);if(!x)return;listOp({op:'extra',text:x.name}).then(()=>{ls.textContent='On the list ✓';ls.disabled=true});return}
+  const rm=t.closest('[data-prm]');if(rm){if(!rm.dataset.sure){rm.dataset.sure=1;rm.textContent='Remove?';return}removePItem(rm.dataset.prm)}
+});
+function removePItem(id){const x=pitems.find(y=>y.id===id);if(!x)return;const t={id,deleted:true,updatedAt:x.updatedAt};pitems=pitems.filter(y=>y.id!==id);tombs.push(t);touch(t);renderPantry()}
+
+// photos for reading: a JPEG for the server, plus the canvas to keep as the item photo
+async function fileToCanvas(f,max){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});const c=shrink(img,max);URL.revokeObjectURL(img.src);return c}
+const b64=c=>c.toDataURL('image/jpeg',.85).split(',')[1];
+async function keepCanvas(c){const id=newPid();const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));await idbPut(id,{blob,uploaded:false});urls.set(id,URL.createObjectURL(blob));uploadPhotos();return id}
+async function browserBarcode(c){try{if(!('BarcodeDetector'in window))return'';const d=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});const r=await d.detect(c);return r[0]?r[0].rawValue:''}catch(e){return''}}
+
+// receipt scanning
+$('#pReceipt').onclick=async()=>{const files=await pickPhotos(false,true);if(!files.length)return;pScan={shots:[],result:null};await addShot(files[0]);location.hash='#scan';show('scan');renderScan()};
+async function addShot(f){try{const c=await fileToCanvas(f,2200);pScan.shots.push({b64:b64(c),url:c.toDataURL('image/jpeg',.6)})}catch(e){}}
+function renderScan(){
+  const s=pScan,el=$('#scan');if(!s)return;
+  if(!s.result){el.innerHTML=`<div class="dtop"><a class="back" href="#pantry">‹ Pantry</a></div><h2>Scan a receipt</h2>
+    <p class="lead">Long receipt? Photograph it in parts, top to bottom, then read them together.</p>
+    <div class="shots">${s.shots.map((x,i)=>`<img src="${x.url}" alt="Receipt part ${i+1}">`).join('')}</div>
+    <div class="row"><button class="btn" id="sRead" ${s.busy?'disabled':''}>Read receipt</button><button class="btn alt" id="sMore" ${s.busy?'disabled':''}>Add another part</button></div>
+    <div id="sMsg">${s.busy?`<div class="status"><span class="spin"></span>Reading the receipt… ${reader.vision||reader.claude?'':'This takes a few seconds.'}</div>`:s.error?`<p class="warn">${esc(s.error)}</p>`:''}</div>`;return}
+  const r=s.result,n=r.items.filter(x=>x.on).length;
+  el.innerHTML=`<div class="dtop"><a class="back" href="#pantry">‹ Cancel</a><button class="btn sm" id="sAdd2" ${n?'':'disabled'}>Add ${n}</button></div>
+  <h2>Check the items</h2>
+  <p class="hint" style="margin:0 0 6px">Read with ${esc(r.engine||'')}. ${/Tesseract/.test(r.engine||'')?'Store abbreviations were expanded from a list, so fix any odd names. ':''}Untick anything you don't want to track.${r.note?' '+esc(r.note):''}</p>
+  <div class="g2"><div><label for="sStore">Store</label><input id="sStore" value="${esc(r.store||'')}"></div><div><label for="sDate">Date</label><input id="sDate" type="date" value="${esc(r.date||isoDay(new Date()))}"></div></div>
+  ${r.items.length?'':'<div class="note">No items could be read. Try a flatter, brighter photo, or add the lines yourself.</div>'}
+  <div id="sRows">${r.items.map((x,i)=>`<div class="rv ${x.on?'':'off'}"><div class="top"><input type="checkbox" data-on="${i}" ${x.on?'checked':''} aria-label="Add ${esc(x.name)}"><input type="text" data-f="name" data-i="${i}" value="${esc(x.name)}" aria-label="Name"></div>
+    <div class="bot"><input type="number" inputmode="decimal" min="0" step="any" data-f="qty" data-i="${i}" value="${esc(x.qty)}" aria-label="Quantity${x.unit?' in '+x.unit:''}">
+    <select data-f="location" data-i="${i}" aria-label="Where it goes">${LOCS.map(l=>`<option ${l===x.location?'selected':''}>${l}</option>`).join('')}</select></div>
+    <p class="hint" style="margin:4px 0 0 32px">${[x.unit?`Quantity in ${x.unit}`:'',x.size,x.price!=null?'$'+(+x.price).toFixed(2):'',x.have!=null?`You have ${x.have}`:'',x.raw?`“${x.raw}”`:''].filter(Boolean).map(esc).join(' · ')}</p></div>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="btn alt sm" id="sLine">Add a line</button></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="sAdd" ${n?'':'disabled'}>Add ${n} item${n===1?'':'s'} to the pantry</button></div><div id="sMsg"></div>
+  ${r.text?`<details style="margin-top:14px"><summary>Text read from the photo</summary><pre class="hint" style="white-space:pre-wrap">${esc(r.text)}</pre></details>`:''}`;
+}
+$('#scan').addEventListener('click',async e=>{const s=pScan;if(!s)return;const t=e.target;
+  if(t.closest('#sMore')){const f=await pickPhotos(false,true);if(f.length){await addShot(f[0]);renderScan()}return}
+  if(t.closest('#sRead')){if(!server){s.error='Reading receipts needs a connection to your server.';return renderScan()}
+    s.busy=true;s.error='';renderScan();
+    try{const r=await api('api/pantry/receipt',{images:s.shots.map(x=>x.b64)});r.items.forEach(x=>x.on=true);s.result=r}catch(err){s.error=err.message}
+    s.busy=false;renderScan();scrollTo(0,0);return}
+  if(t.closest('#sLine')){s.result.items.push({name:'',qty:1,location:'Pantry',on:true});renderScan();const ins=document.querySelectorAll('#sRows [data-f=name]');ins[ins.length-1].focus();return}
+  if(t.closest('#sAdd')||t.closest('#sAdd2')){const items=s.result.items.filter(x=>x.on&&x.name.trim()).map(x=>({name:x.name.trim(),qty:+x.qty||1,unit:x.unit||'',size:x.size||'',brand:x.brand||'',price:x.price,location:x.location}));
+    if(!items.length)return;const b=t.closest('button');b.disabled=true;$('#sMsg').innerHTML='<div class="status"><span class="spin"></span>Adding…</div>';
+    try{await sync();const st=await api('api/pantry/add',{items,store:$('#sStore').value.trim(),date:$('#sDate').value});applyState(st);pScan=null;location.hash='#pantry';
+      setTimeout(()=>{$('#pCount').textContent=`Added ${st.added} new, updated ${st.merged}`},50)}
+    catch(err){$('#sMsg').innerHTML=`<p class="warn">${esc(err.message)}</p>`;b.disabled=false}}
+});
+$('#scan').addEventListener('change',e=>{const s=pScan;if(!s||!s.result)return;const t=e.target;
+  if(t.dataset.on!=null){s.result.items[+t.dataset.on].on=t.checked;renderScan();return}
+  if(t.dataset.f){const x=s.result.items[+t.dataset.i];x[t.dataset.f]=t.dataset.f==='qty'?+t.value:t.value}});
+$('#scan').addEventListener('input',e=>{const t=e.target;if(t.dataset.f==='name'&&pScan&&pScan.result)pScan.result.items[+t.dataset.i].name=t.value});
+
+// item photo, manual add and editing
+$('#pPhoto').onclick=async()=>{const files=await pickPhotos(false,true);if(!files.length)return;
+  const c=await fileToCanvas(files[0],1600);const photo=await keepCanvas(c);const code=await browserBarcode(c);
+  openItem({name:'',qty:1,location:'Pantry',photo,barcode:code},{busy:true});
+  if(!server){pEdit.busy=false;pEdit.msg='Offline: type the name in. The photo is kept.';return renderItem()}
+  try{const r=await api('api/pantry/item',{images:[b64(c)],code});const x=pEdit.rec;
+    Object.assign(x,{name:r.name||'',brand:r.brand||'',size:r.size||'',barcode:r.barcode||code||'',location:r.location||x.location,expires:r.expires||''});
+    pEdit.sugg=r.suggestions||[];pEdit.have=r.have;
+    pEdit.msg=r.name?`Found${r.source?' on '+r.source:''}${r.barcode?' from the barcode':''}. Check it and save.`:r.barcode?`Barcode ${r.barcode} isn't in the product databases. Type the name in${pEdit.sugg.length?' or tap a word from the label':''}.`:`No barcode found. Type the name in${pEdit.sugg.length?' or tap a word from the label':''}.`;
+    if(r.note)pEdit.msg+=' '+r.note}
+  catch(err){pEdit.msg=err.message}
+  pEdit.busy=false;renderItem()};
+$('#pManual').onclick=()=>openItem({name:'',qty:1,location:'Pantry'});
+function openItem(x,opt={}){pEdit={rec:{...x},isNew:!x.id,busy:!!opt.busy,msg:'',sugg:[]};location.hash='#item';show('item');renderItem();scrollTo(0,0)}
+function renderItem(){
+  const e=pEdit,x=e.rec,el=$('#itemEd');
+  el.innerHTML=`<div class="dtop"><a class="back" href="#pantry">‹ Cancel</a><button class="btn sm" id="iSave2" ${e.busy?'disabled':''}>Save</button></div>
+  <h2>${e.isNew?'Add to the pantry':'Edit item'}</h2>
+  ${x.photo?`<div style="display:flex;gap:12px;align-items:center">${pimg(x.photo,'','Item photo','style="width:96px;height:96px;object-fit:cover;border-radius:12px"')}<button class="btn alt sm" id="iPhoto">New photo</button></div>`:'<button class="btn alt sm" id="iPhoto">Add a photo</button>'}
+  ${e.busy?'<div class="status"><span class="spin"></span>Looking it up…</div>':e.msg?`<div class="note herb">${esc(e.msg)}</div>`:''}
+  ${e.have!=null&&e.isNew?`<div class="note">You already have ${esc(e.have)} of these. Saving adds to that count.</div>`:''}
+  <label for="i-name">Name</label><input id="i-name" value="${esc(x.name)}" placeholder="e.g. Black beans">
+  ${e.sugg.length?`<div class="sugg">${e.sugg.map(w=>`<button type="button" data-sugg="${esc(w)}">${esc(w)}</button>`).join('')}</div>`:''}
+  <div class="g2"><div><label for="i-brand">Brand</label><input id="i-brand" value="${esc(x.brand||'')}"></div><div><label for="i-size">Size</label><input id="i-size" value="${esc(x.size||'')}" placeholder="e.g. 15 oz"></div></div>
+  <div class="g2"><div><label for="i-qty">How many</label><input id="i-qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.qty??1)}"></div>
+  <div><label for="i-unit">Counted in</label><select id="i-unit">${[['','packages / items'],['lb','pounds'],['kg','kilograms'],['oz','ounces']].map(([v,l])=>`<option value="${v}" ${(x.unit||'')===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
+  <div class="g2"><div><label for="i-location">Where</label><select id="i-location">${LOCS.map(l=>`<option ${l===x.location?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div><label for="i-expires">Use by</label><input id="i-expires" type="date" value="${esc(x.expires||'')}"></div></div>
+  <label class="check"><input type="checkbox" id="i-low" ${x.low?'checked':''}> Running low</label>
+  <label for="i-notes">Notes</label><textarea id="i-notes" style="min-height:60px">${esc(x.notes||'')}</textarea>
+  ${x.barcode?`<p class="hint">Barcode ${esc(x.barcode)}</p>`:''}
+  ${x.store||x.boughtAt?`<p class="hint">Bought${x.store?' at '+esc(x.store):''}${x.boughtAt?' on '+esc(fmtDay(x.boughtAt)):''}${x.price!=null&&x.price!==''?' · $'+(+x.price).toFixed(2):''}</p>`:''}
+  <div class="row" style="margin-top:16px"><button class="btn" id="iSave" ${e.busy?'disabled':''}>Save</button>${e.isNew?'':`<button class="btn alt" id="iList">Add to shopping list</button><button class="btn del" id="iDel" style="margin-left:auto">Delete</button>`}</div><div id="iMsg"></div>`;
+  hydrate(el);
+}
+function readItemForm(){const x=pEdit.rec,v=id=>$('#i-'+id).value;
+  Object.assign(x,{name:v('name').trim(),brand:v('brand').trim(),size:v('size').trim(),qty:Math.max(0,num(v('qty'))??1),unit:v('unit'),location:v('location'),expires:v('expires'),notes:v('notes').trim(),low:$('#i-low').checked});return x}
+$('#itemEd').addEventListener('click',async e=>{const t=e.target,ed=pEdit;if(!ed)return;
+  const sg=t.closest('[data-sugg]');if(sg){const n=$('#i-name');n.value=(n.value?n.value+' ':'')+sg.dataset.sugg;n.focus();return}
+  if(t.closest('#iPhoto')){readItemForm();const f=await pickPhotos(false,true);if(!f.length)return;const c=await fileToCanvas(f[0],1600);ed.rec.photo=await keepCanvas(c);return renderItem()}
+  if(t.closest('#iList')){readItemForm();return listOp({op:'extra',text:ed.rec.name},$('#iMsg'),'Added to the shopping list.')}
+  const d=t.closest('#iDel');if(d){if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete';return}const id=ed.rec.id;pEdit=null;removePItem(id);location.hash='#pantry';return}
+  if(t.closest('#iSave')||t.closest('#iSave2')){const x=readItemForm();if(!x.name){$('#i-name').focus();$('#iMsg').innerHTML='<p class="warn">Give it a name.</p>';return}
+    if(!ed.isNew){if(!x.low)delete x.low;savePItem(x);pEdit=null;location.hash='#pantry';return}
+    if(server){try{await sync();const st=await api('api/pantry/add',{items:[x]});applyState(st);pEdit=null;location.hash='#pantry';return}catch(err){}}
+    savePItem({...x,id:'k-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),createdAt:Date.now()});pEdit=null;location.hash='#pantry'}
+});
+
 // ---------- routing ----------
 function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  const tab={recipe:'recipes',edit:location.hash.includes('edit')&&editing&&editing.back==='#add'?'add':'recipes'}[v]||v;
+  const tab={recipe:'recipes',scan:'pantry',item:'pantry',edit:location.hash.includes('edit')&&editing&&editing.back==='#add'?'add':'recipes'}[v]||v;
   document.querySelectorAll('nav a').forEach(a=>{a.classList.toggle('on',a.dataset.tab===tab);a.toggleAttribute('aria-current',a.dataset.tab===tab)})}
 function route(){const h=location.hash.slice(1);
   if(h==='edit'){if(editing)return show('edit');location.hash='#recipes';return}
   if(editing){editing=null}
   if(h.startsWith('r-')){show('recipe');renderDetail(h.slice(2));scrollTo(0,0);return}
-  const v=['recipes','add','list','settings'].includes(h)?h:'recipes';show(v);render();if(v!=='recipes')scrollTo(0,0)}
+  if(h==='scan'){if(pScan)return show('scan');location.hash='#pantry';return}
+  if(h==='item'){if(pEdit)return show('item');location.hash='#pantry';return}
+  pScan=null;pEdit=null;
+  const v=['recipes','add','pantry','list','settings'].includes(h)?h:'recipes';show(v);render();if(v!=='recipes')scrollTo(0,0)}
 addEventListener('hashchange',route);
 function render(){
-  renderFilters();renderList();renderShop();
+  renderFilters();renderList();renderShop();renderPantry();
   if(location.hash.startsWith('#r-')&&!cookForm&&document.activeElement?.closest?.('#detail')==null)renderDetail(location.hash.slice(3));
   $('#ncOff').hidden=!!nc.files;$('#ncOn').hidden=!nc.files;if(settings.recipeFolder&&document.activeElement!==$('#ncFolder')&&$('#ncFolder').value==='/Recipes')$('#ncFolder').value=settings.recipeFolder;
   if(document.activeElement!==$('#staples'))$('#staples').value=(settings.staples||['water','salt','black pepper','salt and pepper','ice']).join(', ');

@@ -1,6 +1,6 @@
 # Recipe Box
 
-Self-hosted recipe box for phone and PC: save recipes from links, typed text or photos; index recipes you already have in Nextcloud or your browser bookmarks; log each time you cook something with the date, a star rating, notes and photos; and build a combined shopping list that stays in sync with a Tasks.org grocery list. Everything syncs to your home server over Tailscale.
+Self-hosted recipe box for phone and PC: save recipes from links, typed text or photos; index recipes you already have in Nextcloud or your browser bookmarks; log each time you cook something with the date, a star rating, notes and photos; keep a pantry inventory by scanning receipts or photographing items; and build a combined shopping list that stays in sync with a Tasks.org grocery list. Everything syncs to your home server over Tailscale.
 
 ```
 RECIPE BOX — home server with sync
@@ -56,6 +56,26 @@ SHOPPING LIST (List tab)
   - Add your own items at the top. Check items off as you shop. "Clear checked" when done.
   - Things you always have (salt, pepper, water…) start checked off. Edit them in Settings.
 
+PANTRY (Pantry tab)
+  An inventory of what you have, grouped into Pantry, Fridge, Freezer, Spice rack and Household.
+  - Scan a receipt: photograph it (long receipts in parts, top to bottom). The server reads the
+    items, expands store abbreviations ("BNLS SKNLS CHKN BRST" -> Boneless skinless chicken breast),
+    skips totals, tax and coupons, and guesses where each thing goes. You check the list, fix any
+    names, untick what you don't want to track, and add. Things you already have are added to.
+  - Photo of an item: the barcode is read and looked up on Open Food Facts (free food database),
+    then UPCitemdb. No barcode: type the name or tap a word read from the label. The photo is kept.
+  - Add by hand. Use − / + as you use things up; used-up items have a "To list" button.
+    Set a use-by date to see "Use within 2 days" badges and the "Use soon" filter.
+  - Recipes mark the ingredients you have ("✓ in pantry"). When you add a recipe to the shopping
+    list, ingredients in the pantry start checked off. After shopping, "Put checked in pantry"
+    moves what you bought into the pantry.
+  Reading engines (the first one set up is used):
+    VISION_MODEL in /etc/recipe-box.env   local vision model through Ollama, best on receipts
+    ANTHROPIC_API_KEY                     Claude, best on receipts; photos are sent to Anthropic
+    Tesseract (installed by install.sh)   on your server, any CPU, a few seconds; fine on flat,
+                                          well-lit receipts, names may need a fix now and then
+  After changing the file:  sudo systemctl restart recipe-box
+
 TASKS.ORG GROCERY LIST
   Tasks.org syncs with Nextcloud task lists over CalDAV. The server keeps a Nextcloud list
   (e.g. "Grocery") matching the shopping list. Checking off an item in either app checks it off
@@ -103,5 +123,6 @@ EVERYDAY COMMANDS
 | `groceries.py` | Parses ingredient lines, scales, combines and sorts them into aisles |
 | `nextcloud.py` | WebDAV file listing and CalDAV task-list sync for Tasks.org |
 | `indexer.py` | Background imports from a Nextcloud folder or a list of links |
+| `pantry.py` | Pantry inventory: reads receipts and item photos, barcode lookups |
 | `public/` | The web app (one HTML file, works offline) |
 | `tests/` | `python3 -m unittest discover -s tests` (includes a fake Nextcloud) |

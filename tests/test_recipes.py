@@ -16,6 +16,9 @@ import groceries  # noqa: E402
 import indexer  # noqa: E402
 import mockdav  # noqa: E402
 import nextcloud  # noqa: E402
+import pantry  # noqa: E402
+import shutil  # noqa: E402
+import base64  # noqa: E402
 import recipeparse  # noqa: E402
 
 
@@ -274,6 +277,84 @@ class Index(unittest.TestCase):
         self.assertEqual(saved[2][0]["found"], "link")  # 404 kept as a link
 
 
+class Pantry(unittest.TestCase):
+    RECEIPT = """KROGER
+11/26/26
+GV WHL MLK GAL 007874235186 F 3.48
+BANANAS 000000004011 F
+2.31 lb @ 0.59 /lb 1.36 N
+BNLS SKNLS CHKN BRST 0022222200000 F 9.87
+KRO BLK BNS 15OZ 001111 F 1.25
+KRO BLK BNS 15OZ 001111 F 1.25
+PPR TWL 6PK 003700074 X 12.97
+COUPON DISC 1.00-
+SUBTOTAL 31.43
+TAX 0.91
+TOTAL 32.34
+VISA TEND 32.34"""
+
+    def test_receipt_text(self):
+        r = pantry.parse_receipt_text(self.RECEIPT)
+        self.assertEqual((r["store"], r["date"]), ("Kroger", "2026-11-26"))
+        got = [(i["name"], i["qty"], i["unit"], i["size"]) for i in r["items"]]
+        self.assertEqual(got, [("Whole milk", 1, "", "1 gallon"), ("Bananas", 2.31, "lb", ""),
+                               ("Boneless skinless chicken breast", 1, "", ""), ("Black beans", 2, "", "15 oz"),
+                               ("Paper towels", 1, "", "6 pack")])
+        self.assertEqual([pantry.location_for(i["name"]) for i in r["items"]], ["Fridge", "Pantry", "Fridge", "Pantry", "Household"])
+
+    @unittest.skipUnless(shutil.which("tesseract"), "tesseract not installed")
+    def test_receipt_photo(self):
+        with open(os.path.join(HERE, "receipt.jpg"), "rb") as f:
+            r = pantry.read_receipt([base64.b64encode(f.read()).decode()])
+        names = [i["name"] for i in r["items"]]
+        self.assertEqual(names, ["Whole milk", "Bananas", "Boneless skinless chicken breast", "Black beans", "Paper towels",
+                                 "Eggs large", "Shredded cheddar cheese"])
+        self.assertEqual(r["date"], "2026-11-26")
+
+    def test_inventory_merge(self):
+        stock = [pantry.new_item({"name": "Black beans", "qty": 1, "barcode": "0001"})]
+        changed, merged = pantry.add_to_inventory(stock, [{"name": "black beans", "qty": 2}, {"name": "Milk", "qty": 1},
+                                                          {"name": "Something else", "barcode": "0001"}])
+        self.assertEqual(merged, 2)
+        beans = next(x for x in changed if x["id"] == stock[0]["id"])
+        self.assertEqual(beans["qty"], 4)
+        milk = next(x for x in changed if x["name"] == "Milk")
+        self.assertEqual(milk["location"], "Fridge")
+        have = pantry.on_hand({x["id"]: x for x in stock + changed}.values())
+        self.assertEqual(pantry.pantry_match("black bean|each", have), 4)
+        self.assertEqual(pantry.pantry_match("bean|each", have), 4)
+        self.assertEqual(pantry.pantry_match("flour|vol", have), 0)
+
+    def test_barcode_lookup(self):
+        calls = []
+
+        def fake(url, timeout=12):
+            calls.append(url)
+            if "openfoodfacts" in url:
+                return {"status": 1, "product": {"product_name": "Bush's Black Beans", "brands": "Bush's", "quantity": "15 oz",
+                                                 "categories_tags": ["en:canned-foods", "en:black-beans"]}}
+            return {}
+        old = pantry._get_json
+        pantry._get_json = fake
+        try:
+            r = pantry.read_item([], "0039400016090")
+            self.assertEqual((r["name"], r["brand"], r["size"], r["location"]), ("Black Beans", "Bush's", "15 oz", "Pantry"))
+            pantry.read_item([], "0039400016090")
+            self.assertEqual(len(calls), 1)  # cached
+        finally:
+            pantry._get_json = old
+
+    def test_shopping_uses_pantry(self):
+        recipes = [{"id": "r-1", "title": "Beans", "servings": 2, "ingredients": ["1 can black beans", "1 onion"]}]
+        shop = {"id": "shopping", "recipes": [{"id": "r-1"}]}
+        have = pantry.on_hand([pantry.new_item({"name": "Black beans", "qty": 2})])
+        groceries.rebuild(shop, recipes, in_pantry=lambda k: pantry.pantry_match(k, have))
+        by = {i["key"]: i for i in shop["items"]}
+        self.assertTrue(by["black bean|can"]["checked"])
+        self.assertEqual(by["black bean|can"]["inPantry"], 2)
+        self.assertFalse(by["onion|each"]["checked"])
+
+
 class Server(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -367,6 +448,27 @@ class Server(unittest.TestCase):
         st = self.call("/api/shopping", {"op": "clear-all"})
         self.assertEqual(st["shopping"]["items"], [])
         self.assertEqual(self.store.lists["grocery"]["items"], {})
+        # pantry: a receipt's items go in, the list skips what's on hand, bought items move in
+        st = self.call("/api/pantry/add", {"items": [{"name": "Ground beef", "qty": 1, "unit": "lb"}, {"name": "Onions", "qty": 3}],
+                                           "store": "Kroger", "date": "2026-11-26"})
+        self.assertEqual(st["added"], 2)
+        self.assertEqual({i["name"]: i["location"] for i in st["pantry"]}, {"Ground beef": "Fridge", "Onions": "Pantry"})
+        self.assertEqual(self.call("/api/pantry/match?recipe=r-chili1")["have"][:2], [1, 3])
+        st = self.call("/api/shopping", {"op": "add", "recipe": "r-chili1", "servings": 4})
+        by = {i["key"]: i for i in st["shopping"]["items"]}
+        self.assertTrue(by["onion|each"]["checked"] and by["onion|each"]["inPantry"] == 3)
+        garlic = by["garlic|clove"]
+        garlic["checked"], garlic["changed"] = True, time.time() * 1000 + 9000
+        self.call("/api/sync", {"records": [st["shopping"]]})
+        st = self.call("/api/shopping", {"op": "to-pantry"})
+        self.assertEqual(st["moved"], 1)
+        self.assertIn("Garlic", [i["name"] for i in st["pantry"]])
+        self.assertNotIn("garlic|clove", [i["key"] for i in st["shopping"]["items"]])
+        if shutil.which("tesseract"):
+            with open(os.path.join(HERE, "receipt.jpg"), "rb") as f:
+                r = self.call("/api/pantry/receipt", {"images": [base64.b64encode(f.read()).decode()]})
+            self.assertEqual(len(r["items"]), 7)
+            self.assertEqual(r["items"][0]["location"], "Fridge")
         # backup
         with urllib.request.urlopen(self.base + "/api/export") as r:
             b = json.load(r)

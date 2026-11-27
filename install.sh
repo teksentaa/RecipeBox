@@ -10,16 +10,23 @@ PORT_DEFAULT=8790
 # HTTPS port on your Tailscale address. The seed planner uses 8443; 8445 keeps them apart.
 HTTPS_PORT=${HTTPS_PORT:-8445}
 
-# Pillow converts recipe photos from websites (often WebP or PNG) to JPEG.
-if ! python3 -c 'import PIL' 2>/dev/null; then
-  echo "Installing Pillow for recipe photos..."
-  apt-get update -qq >/dev/null; apt-get install -y python3-pil >/dev/null || echo "Could not install Pillow; only JPEG photos from websites will be kept."
+# Pillow: recipe photos from websites (often WebP or PNG) become JPEG, and receipt photos are cleaned up.
+# Tesseract reads receipts; zbar reads barcodes on item photos. Skip with SKIP_READERS=1.
+NEED=""
+python3 -c 'import PIL' 2>/dev/null || NEED="$NEED python3-pil"
+if [ "${SKIP_READERS:-0}" != "1" ]; then
+  command -v tesseract >/dev/null || NEED="$NEED tesseract-ocr tesseract-ocr-eng"
+  command -v zbarimg >/dev/null || NEED="$NEED zbar-tools"
+fi
+if [ -n "$NEED" ]; then
+  echo "Installing:$NEED"
+  apt-get update -qq >/dev/null; apt-get install -y $NEED >/dev/null || echo "Could not install some of:$NEED"
 fi
 
 id recipebox >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin recipebox
 
 mkdir -p /opt/recipe-box/public /var/lib/recipe-box
-cp server.py recipeparse.py groceries.py nextcloud.py indexer.py /opt/recipe-box/
+cp server.py recipeparse.py groceries.py nextcloud.py indexer.py pantry.py /opt/recipe-box/
 cp -r public/. /opt/recipe-box/public/
 chown -R root:root /opt/recipe-box
 chown recipebox:recipebox /var/lib/recipe-box
@@ -43,6 +50,18 @@ CALDAV_USER=
 CALDAV_PASSWORD=
 ENV
   chmod 600 /etc/recipe-box.env
+fi
+if ! grep -q '^VISION_MODEL=' /etc/recipe-box.env; then
+  cat >> /etc/recipe-box.env <<ENV
+
+# Pantry: receipts are read with Tesseract on this server. For better receipt reading (store
+# abbreviations, crumpled paper), add a local vision model (needs Ollama: https://ollama.com),
+# e.g. VISION_MODEL=qwen2.5vl:7b — the same model the seed planner can use — or an Anthropic API key.
+VISION_MODEL=
+OLLAMA_URL=http://127.0.0.1:11434
+ANTHROPIC_API_KEY=
+CLAUDE_MODEL=claude-sonnet-5-5
+ENV
 fi
 PORT=$(grep -E '^PORT=' /etc/recipe-box.env | cut -d= -f2)
 PORT=${PORT:-$PORT_DEFAULT}
@@ -73,6 +92,8 @@ else
   echo "Server running on 127.0.0.1:$PORT, but Tailscale isn't installed, so other devices can't reach it yet."
 fi
 echo "Database: /var/lib/recipe-box/recipes.db   Photos: /var/lib/recipe-box/photos/"
+VM=$(grep '^VISION_MODEL=' /etc/recipe-box.env | cut -d= -f2)
+echo "Receipt reading: $(command -v tesseract >/dev/null && echo 'Tesseract ready' || echo 'Tesseract missing')${VM:+, plus vision model $VM}.  Barcodes: $(command -v zbarimg >/dev/null && echo ready || echo 'zbar missing')"
 if grep -q '^NEXTCLOUD_PASSWORD=.\+' /etc/recipe-box.env; then
   echo "Nextcloud: details found. Test the grocery list connection with:"
   echo "  sudo bash -c 'set -a; . /etc/recipe-box.env; RECIPE_DB=/tmp/rb-test.db python3 /opt/recipe-box/server.py --lists'"
