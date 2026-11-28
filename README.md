@@ -11,7 +11,7 @@ local copy, so the app works offline and sends its changes when it reconnects.
 Only devices signed in to your Tailscale account can reach it.
 
 INSTALL (on the Pop!_OS server, about 2 minutes)
-  1. Copy this folder to the server and open a terminal in it.
+  1. On the server:  git clone https://github.com/teksentaa/RecipeBox.git ~/RecipeBox && cd ~/RecipeBox
   2. Run:   sudo ./install.sh
   3. It prints your address, e.g.  https://pop-os.tail1234.ts.net:8445
      (The seed planner uses 8443. To pick another port:  sudo HTTPS_PORT=8446 ./install.sh)
@@ -107,7 +107,7 @@ TASKS.ORG GROCERY LIST
 
 EVERYDAY COMMANDS
   Status / logs:   systemctl status recipe-box      journalctl -u recipe-box -n 50
-  Update the app:  cd ~/recipes && git pull && sudo ./install.sh   (data is kept)
+  Update the app:  cd ~/RecipeBox && git pull && sudo ./install.sh   (data is kept)
   Back up data:    include /var/lib/recipe-box in your server backups: recipes.db (recipes,
                    cook log, list) and photos/ (one .jpg per photo). Settings > Download backup
                    saves the recipes as one JSON file.
