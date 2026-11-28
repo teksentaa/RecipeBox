@@ -23,14 +23,14 @@ ON YOUR PHONE AND PC
   - On Android, once it's on the home screen, Recipe Box appears in the Share menu:
     share a recipe page from your browser and it opens ready to save.
 
-ADDING RECIPES (Add tab)
+ADDING RECIPES (Recipes tab > + Add recipe)
   - Paste a link: the page's recipe (ingredients, steps, times, servings, photo) is read
     from the schema.org data most recipe sites publish. Check it over, then save.
     Pages without it are saved as a link you can fill in later.
   - Type or paste a recipe: headings like "Ingredients" and "Directions" split it up.
   - Photograph a recipe card: the photo becomes the recipe.
 
-RECIPES YOU ALREADY HAVE (Add tab > Bring in recipes you already have)
+RECIPES YOU ALREADY HAVE (+ Add recipe > Bring in recipes you already have)
   - Nextcloud folder (needs the Nextcloud setup below). Browse to the folder and tap Index.
       Nextcloud Cookbook recipes (recipe.json + photo)   full recipe
       saved web pages (.html)                             full recipe, linked to the original site
@@ -55,6 +55,29 @@ SHOPPING LIST (List tab)
     then grouped by aisle.
   - Add your own items at the top. Check items off as you shop. "Clear checked" when done.
   - Things you always have (salt, pepper, water…) start checked off. Edit them in Settings.
+
+PROFILES (the name button at the top)
+  Each person gets their own recipe box: recipes, pantry, shopping list, meal plan and settings
+  (including their own Tasks.org list and meal calendar). Tap the name to switch, add a person,
+  rename or recolor. Each device remembers which box it last opened.
+  Your existing recipes are in the first box, "Main"; rename it to your name.
+  To copy recipes into a new box: Settings > Download backup in one box, Restore backup in the other.
+  Each box is its own database: /var/lib/recipe-box/recipes.db for Main, profile-<name>.db for the others.
+  A deleted box's file is renamed .deleted-<date>, not erased.
+
+MEAL PLAN (Plan tab)
+  A week at a time (Sunday or Monday start, in Settings). Add a meal to any day: pick Breakfast,
+  Lunch, Dinner or Snack, then a recipe (search, favorites first) or just a note like "Leftovers".
+  On a recipe, "Plan" puts it on the next free dinner. Past meals have "I made this", which opens
+  the cook log with that date filled in.
+  "Add this week to the shopping list" adds every planned recipe, with servings added up when a
+  recipe is planned more than once.
+  Calendar: Settings > Meal plan > Find my calendars, then pick or create a Nextcloud calendar
+  ("Meal plan"). Meals appear at the meal times you set (or as all-day entries) with the
+  ingredients and a link back to the recipe. Changes are sent a few seconds after you make them.
+  The calendar shows on your phone through the calendar sync you already use with Nextcloud
+  (DAVx5 on Android, or a CalDAV account on iPhone: Settings > Calendar > Accounts > Add > Other).
+  Only entries the app made are changed, so a shared calendar is safe.
 
 PANTRY (Pantry tab)
   An inventory of what you have, grouped into Pantry, Fridge, Freezer, Spice rack and Household.

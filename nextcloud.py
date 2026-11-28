@@ -140,7 +140,8 @@ class Client:
         return f"{self.base}/index.php/apps/files/?dir={urllib.parse.quote(d or '/')}&scrollto={urllib.parse.quote(name)}"
 
     # ---------------------------------------------------------------- task lists (CalDAV)
-    def task_lists(self):
+    def task_lists(self, comp="VTODO"):
+        """Task lists (comp=VTODO) or calendars that hold events (comp=VEVENT)."""
         tree = self.propfind(self.caldav_home, "<d:resourcetype/><d:displayname/><c:supported-calendar-component-set/><cs:getctag/>")
         lists = []
         for resp in tree.findall("d:response", NS):
@@ -148,24 +149,24 @@ class Client:
             if prop is None or prop.find("d:resourcetype/c:calendar", NS) is None:
                 continue
             comps = [c.get("name") for c in prop.findall("c:supported-calendar-component-set/c:comp", NS)]
-            if comps and "VTODO" not in comps:
+            if comps and comp not in comps:
                 continue
             href = resp.findtext("d:href", "", NS)
             name = prop.findtext("d:displayname", "", NS) or urllib.parse.unquote(href.rstrip("/").rsplit("/", 1)[-1])
-            lists.append({"href": href, "url": self.absolute(href), "name": name, "tasksOnly": comps == ["VTODO"]})
+            lists.append({"href": href, "url": self.absolute(href), "name": name, "tasksOnly": comps == [comp]})
         return lists
 
-    def create_list(self, name):
-        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "grocery"
+    def create_list(self, name, comp="VTODO"):
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or ("grocery" if comp == "VTODO" else "meal-plan")
         url = self.caldav_home + slug + "/"
         body = ('<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop>'
                 f"<d:displayname>{_xml(name)}</d:displayname>"
-                '<c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set>'
+                f'<c:supported-calendar-component-set><c:comp name="{comp}"/></c:supported-calendar-component-set>'
                 "</d:prop></d:set></c:mkcalendar>")
         st, _, data = self.request("MKCALENDAR", url, body, {"Content-Type": "application/xml; charset=utf-8"})
         if st not in (200, 201):
             if st == 405:  # already there: use it
-                for l in self.task_lists():
+                for l in self.task_lists(comp):
                     if l["url"].rstrip("/") == url.rstrip("/"):
                         return l
                 raise DavError(f'Something named "{slug}" already exists on the server. Pick it from the list or choose another name.', st)
@@ -195,6 +196,28 @@ class Client:
             t["href"] = resp.findtext("d:href", "", NS)
             t["etag"] = (prop.findtext("d:getetag", "", NS) or "").strip()
             out.append(t)
+        return out
+
+    def list_objects(self, cal_url, comp="VEVENT"):
+        """Every item of one kind in a calendar: [{uid, href, etag}] (no contents)."""
+        body = ('<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+                "<d:prop><d:getetag/><c:calendar-data/></d:prop>"
+                f'<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="{comp}"/></c:comp-filter></c:filter></c:calendar-query>')
+        st, _, data = self.request("REPORT", cal_url, body, {"Depth": "1", "Content-Type": "application/xml; charset=utf-8"})
+        if st == 404:
+            raise DavError("The meal plan calendar no longer exists on the server. Pick a calendar again in Settings.", 404)
+        if st != 207:
+            raise DavError(f"The calendar server answered {st} when reading the calendar", st)
+        out = []
+        for resp in ET.fromstring(data).findall("d:response", NS):
+            prop = _ok_prop(resp)
+            if prop is None:
+                continue
+            ics = re.sub(r"\r?\n[ \t]", "", prop.findtext("c:calendar-data", "", NS) or "")
+            m = re.search(r"^UID:(.+)$", ics, re.M)
+            if m:
+                out.append({"uid": m.group(1).strip(), "href": resp.findtext("d:href", "", NS),
+                            "etag": (prop.findtext("d:getetag", "", NS) or "").strip()})
         return out
 
     def put_todo(self, list_url, href, ics, etag=None, new=False):
@@ -321,6 +344,32 @@ def parse_vtodo(ics):
     out["completed"] = out.get("status") == "COMPLETED" or bool(out.get("completedAt")) or out.get("percent") == 100
     out["modified"] = out.get("modified") or out.get("dtstamp") or 0
     return out
+
+
+def build_vevent(uid, summary, day, time_hm=None, minutes=60, description="", url="", categories=None):
+    """A meal on the calendar. With a time it's a floating local time (shows at that time on every device),
+    otherwise an all-day entry."""
+    y, m, d = (int(x) for x in day.split("-"))
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Recipe Box//Meal plan//EN", "BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp()}",
+             f"SUMMARY:{ics_escape(summary)}"]
+    if time_hm:
+        hh, mm = (int(x) for x in time_hm.split(":"))
+        start = datetime(y, m, d, hh, mm)
+        from datetime import timedelta
+        end = start + timedelta(minutes=minutes or 60)
+        lines += [f"DTSTART:{start.strftime('%Y%m%dT%H%M%S')}", f"DTEND:{end.strftime('%Y%m%dT%H%M%S')}"]
+    else:
+        from datetime import date, timedelta
+        start = date(y, m, d)
+        lines += [f"DTSTART;VALUE=DATE:{start.strftime('%Y%m%d')}", f"DTEND;VALUE=DATE:{(start + timedelta(days=1)).strftime('%Y%m%d')}"]
+    if description:
+        lines.append(f"DESCRIPTION:{ics_escape(description)}")
+    if url:
+        lines.append(f"URL:{url}")
+    if categories:
+        lines.append("CATEGORIES:" + ",".join(ics_escape(c) for c in categories))
+    lines += ["TRANSP:TRANSPARENT", "END:VEVENT", "END:VCALENDAR"]
+    return "\r\n".join(fold(l) for l in lines) + "\r\n"
 
 
 # ---------------------------------------------------------------- shopping list <-> task list

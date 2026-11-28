@@ -1,5 +1,5 @@
 // Keeps the app working offline. The page itself is fetched fresh when online.
-const CACHE = 'recipe-box-v2';
+const CACHE = 'recipe-box-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon.svg'];
 
 self.addEventListener('install', e => {

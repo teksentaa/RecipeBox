@@ -95,6 +95,21 @@ textarea{min-height:90px;line-height:1.45}
 .rate{display:flex;gap:4px}.rate button{width:44px;height:44px;border:0;background:none;font-size:30px;line-height:1;color:var(--line);cursor:pointer;padding:0}
 .rate button.on{color:var(--gold)}
 img.missing{min-height:40px}
+.prof{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:0 12px;min-height:38px;border-radius:99px;border:1.5px solid var(--line);font-weight:700;font-size:14px;max-width:46vw}
+.prof span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prof:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pdot{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;vertical-align:-2px}
+.pdot.big{width:34px;height:34px;border:3px solid transparent;cursor:pointer;padding:0}.pdot.big.on{border-color:var(--ink)}
+.sheet{position:fixed;inset:0;background:rgba(10,7,5,.5);z-index:15;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.wkbar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:6px 0 4px}.wkbar b{font-family:Fraunces,serif;font-size:19px}.wkbar small{display:block;color:var(--mut);font-size:13px}
+.wkbar .galnav{background:var(--card);border:1px solid var(--line);color:var(--acc);box-shadow:none;display:block}
+.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px 4px;margin:10px 0}
+.day.today{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.day.past{opacity:.8}
+.dayh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.dayh b{font-family:Fraunces,serif;font-size:17px}.dayh span{font-size:13px;color:var(--mut);font-weight:600}
+.meal{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.meal .slot{font-size:12px;font-weight:700;color:var(--herb);text-transform:uppercase;letter-spacing:.03em;padding-top:3px}
+.meal a{color:inherit;font-weight:600;text-decoration:none;overflow-wrap:anywhere}.meal small{display:block;font-size:13px;color:var(--mut)}
+.meal .x{width:36px;height:36px;border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer}
 .viewer{position:fixed;inset:0;background:rgba(10,7,5,.95);z-index:20;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
 .viewer .row{justify-content:center;padding:14px}.viewer .btn.del{background:#fff;color:#b3261e;border-color:#fff}
@@ -143,11 +158,14 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
 <header>
   <img src="icon.svg" width="30" height="30" alt="" style="border-radius:8px">
   <h1>Recipe Box</h1>
-  <span id="sync" style="margin-left:auto;font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap"></span>
+  <button class="prof" id="profBtn" aria-label="Switch recipe box"><span class="pdot" id="profDot"></span><span id="profName">Main</span></button>
+  <span id="sync" style="font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap"></span>
 </header>
+<div class="sheet" id="profSheet" hidden role="dialog" aria-modal="true" aria-label="Recipe boxes"><div id="profBody"></div></div>
 <main>
 
 <section class="view" id="v-recipes">
+  <div class="dtop" style="margin:0 0 10px"><h2 style="margin:0">Recipes</h2><a class="btn sm" href="#add">+ Add recipe</a></div>
   <div class="tools"><input type="search" id="q" placeholder="Search recipes, ingredients, notes" aria-label="Search recipes"><select id="sort" aria-label="Sort recipes">
     <option value="new">Newest</option><option value="made">Last made</option><option value="rated">Best rated</option><option value="most">Made most</option><option value="az">A–Z</option></select></div>
   <div class="chips" id="filters" role="group" aria-label="Filter recipes"></div>
@@ -158,6 +176,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
 <section class="view" id="v-edit"><div id="editor"></div></section>
 
 <section class="view" id="v-add">
+  <div class="dtop"><a class="back" href="#recipes">‹ Recipes</a></div>
   <h2>Add a recipe</h2>
   <div class="card">
     <label for="addUrl" style="margin-top:0">Paste a link to a recipe</label>
@@ -194,6 +213,11 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
   <div class="card" id="jobCard" hidden></div>
 </section>
 
+<section class="view" id="v-plan">
+  <h2 style="margin:0">Meal plan</h2>
+  <div id="planBody"></div>
+</section>
+
 <section class="view" id="v-pantry">
   <div class="dtop" style="margin:0 0 6px"><h2 style="margin:0">Pantry</h2><span class="hint" id="pCount"></span></div>
   <div class="acts">
@@ -219,6 +243,11 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
     <h3>Grocery list in Tasks.org</h3>
     <div id="tkBody"></div>
   </div>
+  <div class="card" id="mcCard">
+    <h3>Meal plan</h3>
+    <div class="g2"><div><label for="wkStart" style="margin-top:0">Week starts on</label><select id="wkStart"><option value="sun">Sunday</option><option value="mon">Monday</option></select></div></div>
+    <h4>Calendar</h4><div id="mcBody"></div>
+  </div>
   <div class="card">
     <h3>Always on hand</h3>
     <p class="hint" style="margin:0 0 6px">Ingredients that start checked off on the shopping list, so they aren't sent to Tasks.org. Separate with commas.</p>
@@ -228,7 +257,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
   <div class="card">
     <h3>Backup</h3>
     <p class="hint" style="margin:0 0 8px">Everything is saved on your server in /var/lib/recipe-box. A backup file holds all recipes, cook notes and the list (photos stay on the server).</p>
-    <div class="row"><a class="btn alt sm" href="api/export" id="expBtn">Download backup</a><button class="btn alt sm" id="impBtn">Restore backup</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
+    <div class="row"><a class="btn alt sm" href="api/export" id="expBtn" onclick="this.href='api/export?profile='+encodeURIComponent(localStorage.getItem('recipeBox.profile')||'main')">Download backup</a><button class="btn alt sm" id="impBtn">Restore backup</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
     <p class="hint" id="bkMsg"></p>
   </div>
   <div class="card"><h3>This device</h3><p class="hint" style="margin:0" id="devInfo"></p></div>
@@ -237,7 +266,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
 
 <nav>
   <a href="#recipes" data-tab="recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Recipes</a>
-  <a href="#add" data-tab="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</a>
+  <a href="#plan" data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/></svg>Plan</a>
   <a href="#pantry" data-tab="pantry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h14v18H5zM5 9h14M5 15h14"/><path d="M9 6h1M9 12h1M9 18h1" stroke-linecap="round"/></svg>Pantry</a>
   <a href="#list" data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/></svg>List<span class="badge" id="listBadge" hidden></span></a>
   <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</a>
@@ -254,28 +283,33 @@ details summary{cursor:pointer;font-weight:700;color:var(--acc);min-height:40px;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v===''||v==null||isNaN(+v)?null:+v;
-const LS='recipeBox.v1';
+let PROFILE='main';try{PROFILE=localStorage.getItem('recipeBox.profile')||'main'}catch(e){}
+const LS=PROFILE==='main'?'recipeBox.v1':'recipeBox.v1.'+PROFILE;
+let profiles=[{id:'main',name:'Main',color:'#9c3b22'}],colors=['#9c3b22','#4d6b35','#2f5d8a','#8a4fa0','#b07a12','#3a7d7c','#a0405f','#5b5b5b'];
+try{const p=JSON.parse(localStorage.getItem('recipeBox.profiles')||'null');if(Array.isArray(p)&&p.length)profiles=p}catch(e){}
+const pfetch=(u,o={})=>fetch(u,{...o,headers:{...(o.headers||{}),'X-Profile':PROFILE}});
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const D=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||1)-1,c||1)};
 const rid=()=>'r-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 // recipes: live records. tombs: deleted markers kept until the server has them. dirty: ids changed here and not yet synced.
-let recipes=[],pitems=[],tombs=[],dirty=new Set(),settings={id:'settings',updatedAt:0},shopping=null,reader={ocr:true};
+let recipes=[],pitems=[],meals=[],mealSync=null,tombs=[],dirty=new Set(),settings={id:'settings',updatedAt:0},shopping=null,reader={ocr:true};
 let server=false,nc={files:false,tasks:false},syncing=null,photoMode='pillow';
-try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.recipes)recipes=o.recipes;if(o.pitems)pitems=o.pitems;if(o.tombs)tombs=o.tombs;if(o.dirty)dirty=new Set(o.dirty);
+try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.recipes)recipes=o.recipes;if(o.pitems)pitems=o.pitems;if(o.meals)meals=o.meals;if(o.tombs)tombs=o.tombs;if(o.dirty)dirty=new Set(o.dirty);
   if(o.settings)settings={...settings,...o.settings,id:'settings'};if(o.shopping)shopping=o.shopping;if(o.nc)nc=o.nc}catch(e){}
-function persist(){try{localStorage.setItem(LS,JSON.stringify({recipes,pitems,tombs,settings,shopping,dirty:[...dirty],nc}))}catch(e){alert('Could not save. Your browser storage may be full.')}}
+function persist(){try{localStorage.setItem(LS,JSON.stringify({recipes,pitems,meals,tombs,settings,shopping,dirty:[...dirty],nc}));localStorage.setItem('recipeBox.profiles',JSON.stringify(profiles))}catch(e){alert('Could not save. Your browser storage may be full.')}}
 function touch(rec){rec.updatedAt=Math.max(Date.now(),(rec.updatedAt||0)+1);dirty.add(rec.id);persist();sync()}
 
 // ---------- sync with the home server ----------
 function setSync(t,bad){const el=$('#sync');el.textContent=t;el.style.color=bad?'var(--red)':'var(--mut)'}
-function findRec(id){return id==='settings'?settings:id==='shopping'?shopping:recipes.find(s=>s.id===id)||pitems.find(s=>s.id===id)||tombs.find(s=>s.id===id)}
+function findRec(id){return id==='settings'?settings:id==='shopping'?shopping:recipes.find(s=>s.id===id)||pitems.find(s=>s.id===id)||meals.find(s=>s.id===id)||tombs.find(s=>s.id===id)}
 function applyState(st){
   const local=new Map([...dirty].map(id=>[id,findRec(id)]).filter(([,r])=>r));
-  const next=[],nextP=[],nextTombs=[];
-  for(const r of [...st.recipes,...(st.pantry||[])]){const mine=local.get(r.id);const use=mine&&(mine.updatedAt||0)>(r.updatedAt||0)?mine:r;(use.deleted?nextTombs:use.id.startsWith('k-')?nextP:next).push(use);local.delete(r.id)}
-  for(const[id,r]of local)if(id!=='settings'&&id!=='shopping')(r.deleted?nextTombs:id.startsWith('k-')?nextP:next).push(r);
-  recipes=next;pitems=nextP;tombs=nextTombs.filter(t=>dirty.has(t.id));if(st.reader)reader=st.reader;
+  const next=[],nextP=[],nextM=[],nextTombs=[];
+  const bucket=r=>r.deleted?nextTombs:r.id.startsWith('k-')?nextP:r.id.startsWith('m-')?nextM:next;
+  for(const r of [...st.recipes,...(st.pantry||[]),...(st.meals||[])]){const mine=local.get(r.id);const use=mine&&(mine.updatedAt||0)>(r.updatedAt||0)?mine:r;bucket(use).push(use);local.delete(r.id)}
+  for(const[id,r]of local)if(id!=='settings'&&id!=='shopping')bucket(r).push(r);
+  recipes=next;pitems=nextP;meals=nextM;if(st.profiles){profiles=st.profiles;if(!profiles.some(p=>p.id===PROFILE))return switchProfile(profiles[0].id)}if('mealSync'in st)mealSync=st.mealSync;tombs=nextTombs.filter(t=>dirty.has(t.id));if(st.reader)reader=st.reader;
   if(st.settings&&(!dirty.has('settings')||(st.settings.updatedAt||0)>=(settings.updatedAt||0)))settings={...settings,...st.settings,id:'settings'};
   if(st.shopping&&(!dirty.has('shopping')||!shopping||(st.shopping.updatedAt||0)>=(shopping.updatedAt||0)))shopping=st.shopping;
   if(st.nextcloud)nc=st.nextcloud;if(st.photos)photoMode=st.photos;
@@ -288,7 +322,7 @@ async function sync(){
   let done;syncing={again:false,p:new Promise(r=>done=r)};
   const sent=[...dirty].map(findRec).filter(Boolean).map(r=>JSON.parse(JSON.stringify(r)));
   try{
-    const r=await fetch('api/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({records:sent})});
+    const r=await pfetch('api/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({records:sent})});
     if(!r.ok)throw new Error(r.status);
     const st=await r.json();
     for(const s of sent){const cur=findRec(s.id);if(!cur||(cur.updatedAt||0)<=(s.updatedAt||0))dirty.delete(s.id)}
@@ -297,19 +331,19 @@ async function sync(){
   const again=syncing.again;syncing=null;done();if(again)return sync();
 }
 async function connectServer(){
-  try{const r=await fetch('api/state',{cache:'no-store'});if(!r.ok)throw 0;const st=await r.json();if(!Array.isArray(st.recipes))throw 0;
+  try{const r=await pfetch('api/state',{cache:'no-store'});if(r.status===404){const j=await r.json().catch(()=>({}));if(j.profileGone)return switchProfile('main')}if(!r.ok)throw 0;const st=await r.json();if(!Array.isArray(st.recipes))throw 0;
     server=true;applyState(st);if(dirty.size)await sync();else setSync('Synced');uploadPhotos()}
   catch(e){setSync(dirty.size?'Offline · changes will sync':'Offline',!!dirty.size)}
 }
 async function api(path,body,method){
-  const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const r=await pfetch(path,{method:method||(body?'POST':'GET'),headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error(j.error||`The server answered ${r.status}`);
   return j;
 }
 addEventListener('online',()=>connectServer());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')connectServer()});
-setInterval(()=>{if(document.visibilityState==='visible'&&!editing&&!pScan&&!pEdit)connectServer()},60000);
+setInterval(()=>{if(document.visibilityState==='visible'&&!editing&&!pScan&&!pEdit&&!planAdd&&$('#profSheet').hidden)connectServer()},60000);
 
 // ---------- photos ----------
 // Each photo is a JPEG kept on this device (IndexedDB) until it's uploaded to the server by id.
@@ -417,7 +451,7 @@ function renderDetail(id){
   const facts=[['Serves',r.servings?String(r.servings)+(r.yieldText&&!/^\d+$/.test(r.yieldText)&&!/serv/i.test(r.yieldText)?` · ${r.yieldText}`:''):r.yieldText],['Prep',mins(r.prepMin)],['Cook',mins(r.cookMin)],['Total',mins(r.totalMin)],
     ['Made',x.count?`${x.count} time${x.count===1?'':'s'}`:''],['Last made',fmtDay(x.last)],['Rating',x.rated?`${x.avg.toFixed(1).replace(/\.0$/,'')} / 5`:'']].filter(f=>f[1]);
   const cooks=(r.cooks||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-  el.innerHTML=`<div class="dtop"><a class="back" href="#recipes">‹ Recipes</a><div class="row" style="gap:8px"><button class="fav ${r.favorite?'on':''}" id="dFav" aria-pressed="${!!r.favorite}" aria-label="Favorite">${r.favorite?'♥':'♡'}</button><button class="btn alt sm" id="dEdit">Edit</button></div></div>
+  el.innerHTML=`<div class="dtop"><a class="back" href="#recipes">‹ Recipes</a><div class="row" style="gap:8px"><button class="fav ${r.favorite?'on':''}" id="dFav" aria-pressed="${!!r.favorite}" aria-label="Favorite">${r.favorite?'♥':'♡'}</button><button class="btn alt sm" id="dPlan">Plan</button><button class="btn alt sm" id="dEdit">Edit</button></div></div>
   <div class="gal" aria-roledescription="gallery" aria-label="Photos of this recipe">
     <div class="galmain" id="galMain" tabindex="0">${items.length?items.map((it,i)=>`<figure>${pimg(it.id,'',it.kind==='cook'?`Made on ${fmtDay(it.date)}`:r.title,`data-view="${it.kind}" data-cook="${it.cook||''}"`)}${items.length>1||it.kind==='cook'?`<figcaption>${it.kind==='cook'?'Made '+esc(fmtDay(it.date)):'Recipe photo'}${items.length>1?` · ${i+1} of ${items.length}`:''}</figcaption>`:''}</figure>`).join('')
       :`<figure><button type="button" class="addph" id="addRPhoto2"><span>+</span>Add a photo</button></figure>`}</div>
@@ -465,7 +499,7 @@ async function markPantry(id){try{const j=await api('api/pantry/match?recipe='+e
 function galGo(i,n){const main=$('#galMain');if(!main||!n)return;galIndex=(i+n)%n;main.scrollTo({left:galIndex*main.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   document.querySelectorAll('.galthumbs [data-go]').forEach(b=>b.classList.toggle('on',+b.dataset.go===galIndex))}
 function openCookForm(r,entry,restore){
-  if(!restore)cookForm={entry:entry||null,date:entry?entry.date:isoDay(new Date()),rating:entry?entry.rating||0:0,notes:entry?entry.notes||'':'',photos:entry?[...(entry.photos||[])]:[]};
+  if(!restore)cookForm={entry:entry||null,date:entry?entry.date:(cookPreset||isoDay(new Date())),rating:entry?entry.rating||0:0,notes:entry?entry.notes||'':'',photos:entry?[...(entry.photos||[])]:[]};
   const f=cookForm,box=$('#cForm');
   box.innerHTML=`<div class="cform"><div class="g2"><div><label for="cDate">Date made</label><input type="date" id="cDate" value="${esc(f.date)}" max="${isoDay(new Date())}"></div>
   <div><label id="rateLbl">How good was it?</label><div class="rate" role="radiogroup" aria-labelledby="rateLbl">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${f.rating===n}" aria-label="${n} star${n>1?'s':''}" data-rate="${n}" class="${n<=f.rating?'on':''}">★</button>`).join('')}</div></div></div>
@@ -490,6 +524,7 @@ function openCookForm(r,entry,restore){
 $('#detail').addEventListener('click',async e=>{
   const r=findRecipe(detailId);if(!r)return;const t=e.target;
   if(t.closest('#dEdit')||t.closest('#dEdit2'))return openEditor(r);
+  if(t.closest('#dPlan'))return planRecipe(r);
   if(t.closest('#dFav'))return saveRecipe({...r,favorite:!r.favorite}),renderDetail(r.id);
   const ef=t.closest('[data-editfield]');if(ef){openEditor(r);setTimeout(()=>{const f=$('#f-'+ef.dataset.editfield);if(f){f.scrollIntoView({block:'center'});f.focus()}},50);return}
   const go=t.closest('[data-go]');if(go)return galGo(+go.dataset.go,galleryItems(r).length);
@@ -887,9 +922,132 @@ $('#itemEd').addEventListener('click',async e=>{const t=e.target,ed=pEdit;if(!ed
     savePItem({...x,id:'k-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),createdAt:Date.now()});pEdit=null;location.hash='#pantry'}
 });
 
+// ---------- meal plan ----------
+const SLOTS=['Breakfast','Lunch','Dinner','Snack'];
+let planWeek=null,planAdd=null,cookPreset=null,planMsg='';
+const liveMeals=()=>meals.filter(m=>!m.deleted);
+function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);const ws=settings.weekStart==='mon'?1:0;x.setDate(x.getDate()-((x.getDay()-ws+7)%7));return x}
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+function mealTitle(m){const r=m.recipe&&findRecipe(m.recipe);return r?r.title:(m.text||'Meal')}
+function madeOn(m){const r=m.recipe&&findRecipe(m.recipe);return !!(r&&(r.cooks||[]).some(c=>c.date===m.date))}
+function renderPlan(){
+  const el=$('#planBody');if(!el)return;
+  const start=planWeek?D(planWeek):weekStart(new Date());planWeek=isoDay(start);
+  const days=[...Array(7)].map((_,i)=>addDays(start,i)),today=isoDay(new Date()),thisWeek=isoDay(weekStart(new Date()));
+  const first=isoDay(days[0]),last=isoDay(days[6]);
+  const wk=liveMeals().filter(m=>m.date>=first&&m.date<=last);
+  const fmt=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  let h=`<div class="wkbar"><button class="galnav" style="position:static;transform:none" data-wk="-7" aria-label="Previous week">‹</button>
+    <div style="text-align:center"><b>${esc(fmt(days[0]))} – ${esc(fmt(days[6]))}</b>${planWeek===thisWeek?'<small>This week</small>':`<small><button class="link" data-wk="0" style="min-height:0;padding:0">Back to this week</button></small>`}</div>
+    <button class="galnav" style="position:static;transform:none" data-wk="7" aria-label="Next week">›</button></div>`;
+  for(const d of days){const ds=isoDay(d);const list=wk.filter(m=>m.date===ds).sort((a,b)=>SLOTS.indexOf(a.slot)-SLOTS.indexOf(b.slot)||(a.createdAt||0)-(b.createdAt||0));
+    h+=`<div class="day ${ds===today?'today':''} ${ds<today?'past':''}"><div class="dayh"><b>${esc(d.toLocaleDateString(undefined,{weekday:'long'}))}</b><span>${esc(fmt(d))}${ds===today?' · Today':''}</span></div>`;
+    h+=list.map(m=>{const r=m.recipe&&findRecipe(m.recipe);const sv=m.servings||(r&&r.servings);
+      return`<div class="meal"><span class="slot">${esc(m.slot||'Dinner')}</span><div>${r?`<a href="#r-${r.id}">${esc(r.title)}</a>`:`<span>${esc(m.text||'Meal')}</span>`}
+      <small>${[sv?`${sv} servings`:'',m.note||'',r&&ds<=today?(madeOn(m)?'Made ✓':''):''].filter(Boolean).map(esc).join(' · ')}</small>
+      ${r&&ds<=today&&!madeOn(m)?`<button class="link" data-made="${m.id}" style="min-height:32px">I made this</button>`:''}</div>
+      <button class="x" data-mrm="${m.id}" aria-label="Remove ${esc(mealTitle(m))} from ${esc(fmt(d))}">✕</button></div>`}).join('');
+    h+=planAdd&&planAdd.date===ds?planForm():`<button class="link" data-padd="${ds}">+ Add a meal</button>`;
+    h+='</div>'}
+  const recs=new Map();for(const m of wk){const r=m.recipe&&findRecipe(m.recipe);if(!r)continue;const sv=m.servings||r.servings||0;const e=recs.get(r.id)||{recipe:r.id,servings:0,n:0};e.servings+=sv;e.n++;recs.set(r.id,e)}
+  h+=`<div class="card"><h3>This week</h3><p class="hint" style="margin:0 0 10px">${wk.length?`${wk.length} meal${wk.length===1?'':'s'} planned, ${recs.size} recipe${recs.size===1?'':'s'}.`:'Nothing planned yet. Tap "+ Add a meal" on a day, or "Plan" on a recipe.'}</p>
+    <button class="btn" id="wkShop" ${recs.size?'':'disabled'}>Add this week to the shopping list</button><div id="wkMsg">${planMsg}</div>
+    <p class="hint" style="margin-top:12px">${settings.mealCalendar&&nc.tasks?`Shown in your calendar "${esc(settings.mealCalendarName||'Meal plan')}".${mealSync&&mealSync.error?` <span class="warn">Last send failed: ${esc(mealSync.error)}</span>`:''}`:'Want the plan in your phone\'s calendar? <a href="#settings" style="color:var(--acc);font-weight:700">Set it up in Settings</a>.'}</p></div>`;
+  el.innerHTML=h;
+  el._recs=[...recs.values()];
+}
+function planForm(){const a=planAdd;const r=a.recipe&&findRecipe(a.recipe);
+  const q=(a.q||'').toLowerCase();const hits=!r&&a.mode!=='note'?live().filter(x=>!q||matches(x,q)).sort((x,y)=>{const sx=stats(x),sy=stats(y);return (y.favorite?1:0)-(x.favorite?1:0)||sy.avg-sx.avg||x.title.localeCompare(y.title)}).slice(0,6):[];
+  return`<div class="cform" style="margin-top:6px"><div class="g2"><div><label for="paSlot">Meal</label><select id="paSlot">${SLOTS.map(s=>`<option ${s===a.slot?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div><label for="paServ">Servings</label><input id="paServ" type="number" inputmode="numeric" min="1" value="${esc(a.servings??(r&&r.servings)??'')}"></div></div>
+    <div class="chips" style="margin-top:10px"><button data-pmode="recipe" class="${a.mode!=='note'?'on':''}">A recipe</button><button data-pmode="note" class="${a.mode==='note'?'on':''}">Something else</button></div>
+    ${a.mode==='note'?`<input id="paText" placeholder="e.g. Leftovers, Pizza night, Eating out" value="${esc(a.text||'')}">`
+      :r?`<div class="onlist"><b style="flex:1">${esc(r.title)}</b><button class="link" data-pclear>Change</button></div>`
+      :`<input id="paQ" type="search" placeholder="Find a recipe" value="${esc(a.q||'')}" aria-label="Find a recipe"><ul class="flist">${hits.map(x=>`<li><button data-ppick="${x.id}">${esc(x.title)}${stats(x).rated?' '+starHtml(stats(x).avg,false):''}</button></li>`).join('')||'<li class="hint" style="padding:10px">No recipes match.</li>'}</ul>`}
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="paSave">Add</button><button class="btn alt sm" id="paCancel">Cancel</button></div></div>`}
+function planFocus(){const i=$('#paQ')||$('#paText');if(i){i.focus();const v=i.value;i.value='';i.value=v}}
+$('#planBody').addEventListener('click',e=>{const t=e.target;
+  const wkb=t.closest('[data-wk]');if(wkb){planMsg='';const n=+wkb.dataset.wk;planWeek=n?isoDay(addDays(D(planWeek),n)):isoDay(weekStart(new Date()));planAdd=null;return renderPlan()}
+  const pa=t.closest('[data-padd]');if(pa){const taken=liveMeals().some(m=>m.date===pa.dataset.padd&&m.slot==='Dinner');planAdd={date:pa.dataset.padd,slot:taken?'Lunch':'Dinner',mode:'recipe'};renderPlan();return planFocus()}
+  const pm=t.closest('[data-pmode]');if(pm){planAdd.mode=pm.dataset.pmode;planAdd.recipe=null;renderPlan();return planFocus()}
+  const pp=t.closest('[data-ppick]');if(pp){planAdd.recipe=pp.dataset.ppick;planAdd.servings=null;planAdd.slot=$('#paSlot').value;return renderPlan()}
+  if(t.closest('[data-pclear]')){planAdd.recipe=null;renderPlan();return planFocus()}
+  if(t.closest('#paCancel')){planAdd=null;return renderPlan()}
+  if(t.closest('#paSave')){const a=planAdd;const slot=$('#paSlot').value,servings=num($('#paServ').value);
+    if(a.mode==='note'){a.text=$('#paText').value.trim();if(!a.text)return $('#paText').focus()}else if(!a.recipe){return $('#paQ').focus()}
+    const m={id:'m-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:a.date,slot,servings,createdAt:Date.now(),...(a.mode==='note'?{text:a.text}:{recipe:a.recipe})};
+    meals.push(m);planAdd=null;touch(m);return renderPlan()}
+  const rm=t.closest('[data-mrm]');if(rm){const m=meals.find(x=>x.id===rm.dataset.mrm);if(!m)return;const tb={id:m.id,deleted:true,updatedAt:m.updatedAt};meals=meals.filter(x=>x.id!==m.id);tombs.push(tb);touch(tb);return renderPlan()}
+  const md=t.closest('[data-made]');if(md){const m=meals.find(x=>x.id===md.dataset.made);if(!m)return;cookPreset=m.date;location.hash='#r-'+m.recipe;setTimeout(()=>{const r=findRecipe(m.recipe);if(r)openCookForm(r);cookPreset=null},60);return}
+  if(t.closest('#wkShop')){const entries=$('#planBody')._recs.map(({recipe,servings})=>({recipe,servings:servings||null}));planMsg='';
+    return listOp({op:'add-many',entries},$('#wkMsg'),'').then(()=>{const m=$('#wkMsg').innerHTML;planMsg=m&&m.includes('warn')?m:`<p class="hint">Added ${entries.length} recipe${entries.length===1?'':'s'} to the shopping list, with the planned servings added up. <a href="#list" style="color:var(--acc);font-weight:700">Open the list</a></p>`;renderPlan()})}
+});
+$('#planBody').addEventListener('input',e=>{if(e.target.id==='paQ'){planAdd.q=e.target.value;planAdd.slot=$('#paSlot').value;planAdd.servings=num($('#paServ').value);renderPlan();planFocus()}
+  if(e.target.id==='paText')planAdd.text=e.target.value});
+function planRecipe(r){const today=new Date();let d=today;for(let i=0;i<14;i++){const ds=isoDay(addDays(today,i));if(!liveMeals().some(m=>m.date===ds&&m.slot==='Dinner')){d=addDays(today,i);break}}
+  planWeek=isoDay(weekStart(d));planAdd={date:isoDay(d),slot:'Dinner',mode:'recipe',recipe:r.id,servings:r.servings||null};location.hash='#plan';
+  setTimeout(()=>{const f=document.querySelector('#planBody .cform');if(f)f.scrollIntoView({block:'center'})},80)}
+
+// meal plan calendar settings
+async function renderMealSettings(){
+  const el=$('#mcBody');if(!el)return;
+  if(!nc.tasks){el.innerHTML='<p class="hint" style="margin:0">To show the plan in your phone\'s calendar, add your Nextcloud details on the server (see "Tasks.org grocery list" in the README). The plan works in the app without it.</p>';return}
+  const times={Breakfast:'08:00',Lunch:'12:00',Dinner:'18:00',Snack:'15:00',...(settings.mealTimes||{})};
+  el.innerHTML=`${settings.mealCalendar?`<p style="margin:0 0 6px">Sending to the calendar <b>${esc(settings.mealCalendarName||'Meal plan')}</b>.${mealSync&&mealSync.at?` <span class="hint" style="display:inline">${mealSync.error?'<span class="warn">'+esc(mealSync.error)+'</span>':'Last sent '+new Date(mealSync.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</span>`:''}</p>`:'<p class="hint" style="margin:0 0 6px">Pick a Nextcloud calendar for the meal plan, or create one. It shows on your phone through the calendar sync you already use (DAVx⁵, or iPhone\'s CalDAV account).</p>'}
+  <div id="mcLists"><button class="btn alt sm" id="mcFind">${settings.mealCalendar?'Change calendar':'Find my calendars'}</button>${settings.mealCalendar?' <button class="btn alt sm" id="mcNow">Send now</button>':''}</div>
+  <label class="check"><input type="checkbox" id="mcAllDay" ${settings.mealAllDay?'checked':''}> Show meals as all-day entries</label>
+  <div id="mcTimes" ${settings.mealAllDay?'hidden':''}><p class="hint" style="margin:0">Meal times on the calendar:</p><div class="g2">${SLOTS.map(s=>`<div><label for="mt-${s}">${s}</label><input type="time" id="mt-${s}" data-mt="${s}" value="${esc(times[s])}"></div>`).join('')}</div></div>`;
+}
+$('#mcCard').addEventListener('click',async e=>{const t=e.target;
+  if(t.closest('#mcFind')){const box=$('#mcLists');box.innerHTML='<div class="status"><span class="spin"></span>Looking…</div>';
+    try{const j=await api('api/tasks/lists?kind=events');const base=profiles.length>1?`Meal plan – ${(profiles.find(p=>p.id===PROFILE)||{}).name||''}`:'Meal plan';
+      box.innerHTML=`${j.lists.length?`<label for="mcSel">Calendars</label><select id="mcSel">${j.lists.map(l=>`<option value="${esc(l.href)}" ${l.href===settings.mealCalendar?'selected':''}>${esc(l.name)}</option>`).join('')}</select>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="mcUse">Use this calendar</button></div>`:''}
+        <label for="mcNew">Or create a new calendar</label><div class="row" style="flex-wrap:nowrap"><input id="mcNew" value="${esc(base)}"><button class="btn alt sm" id="mcMake">Create</button></div><p class="hint" id="mcMsg"></p>`}
+    catch(err){box.innerHTML=`<p class="warn">${esc(err.message)}</p><button class="btn alt sm" id="mcFind">Try again</button>`}return}
+  const use=async(href,name)=>{settings={...settings,mealCalendar:href,mealCalendarName:name,appUrl:location.origin+location.pathname};touch(settings);await sync();
+    try{const st=await api('api/meals/sync',{});applyState(st)}catch(err){}renderMealSettings()};
+  if(t.closest('#mcUse')){const s=$('#mcSel');return use(s.value,s.options[s.selectedIndex].text)}
+  if(t.closest('#mcMake')){$('#mcMsg').textContent='Creating…';try{const j=await api('api/tasks/lists',{name:$('#mcNew').value.trim()||'Meal plan',kind:'events'});return use(j.list.href,j.list.name)}catch(err){$('#mcMsg').textContent=err.message}return}
+  if(t.closest('#mcNow')){t.disabled=true;try{await sync();const st=await api('api/meals/sync',{});applyState(st);if(st.mealError)alert(st.mealError)}catch(err){alert(err.message)}renderMealSettings()}
+});
+$('#mcCard').addEventListener('change',e=>{const t=e.target;
+  if(t.id==='mcAllDay'){settings={...settings,mealAllDay:t.checked};touch(settings);$('#mcTimes').hidden=t.checked}
+  if(t.dataset.mt){settings={...settings,mealTimes:{...(settings.mealTimes||{}),[t.dataset.mt]:t.value}};touch(settings)}
+  if(t.id==='wkStart'){settings={...settings,weekStart:t.value};touch(settings);planWeek=null;renderPlan()}});
+
+// ---------- profiles ----------
+function renderProfileChip(){const p=profiles.find(x=>x.id===PROFILE)||{name:'Main',color:'#9c3b22'};$('#profName').textContent=p.name;$('#profDot').style.background=p.color;document.title=profiles.length>1?`Recipe Box · ${p.name}`:'Recipe Box'}
+function renderProfileSheet(){const cur=profiles.find(x=>x.id===PROFILE)||profiles[0]||{id:'main',name:'Main',color:'#9c3b22'};
+  $('#profBody').innerHTML=`<h3>Whose recipe box?</h3><p class="hint" style="margin:0 0 8px">Each box has its own recipes, pantry, shopping list and meal plan.</p>
+  <ul class="flist" style="max-height:none">${profiles.map(p=>`<li><button data-psw="${esc(p.id)}" ${p.id===PROFILE?'aria-current="true"':''}><span class="pdot" style="background:${esc(p.color)}"></span> ${esc(p.name)}${p.id===PROFILE?' <span class="hint" style="display:inline">· open now</span>':''}</button></li>`).join('')}</ul>
+  <details ${profiles.length<2?'open':''}><summary>Add a person</summary><div class="row" style="flex-wrap:nowrap"><input id="pfNew" placeholder="Name" aria-label="Name for the new box"><button class="btn sm" id="pfAdd">Add</button></div><p class="hint">Starts empty. You can copy recipes over with Settings › Download backup, then Restore backup in the new box.</p></details>
+  <details><summary>Rename or recolor "${esc(cur.name)}"</summary><input id="pfName" value="${esc(cur.name)}" aria-label="Name">
+    <div class="row" style="margin:10px 0">${colors.map(c=>`<button class="pdot big ${c===cur.color?'on':''}" data-pc="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
+    <div class="row"><button class="btn sm" id="pfSave">Save</button>${profiles.length>1?'<button class="btn del sm" id="pfDel" style="margin-left:auto">Delete this box</button>':''}</div></details>
+  <p class="hint" id="pfMsg"></p><div class="row" style="margin-top:10px"><button class="btn alt" id="pfClose">Close</button></div>`;
+}
+let pfColor=null;
+function openProfiles(){renderProfileSheet();$('#profSheet').hidden=false;$('#pfClose').focus();
+  if(server)api('api/profiles').then(j=>{profiles=j.profiles;colors=j.colors||colors;persist();renderProfileSheet();renderProfileChip()}).catch(()=>{})}
+function switchProfile(id){try{localStorage.setItem('recipeBox.profile',id)}catch(e){}location.hash='#recipes';location.reload()}
+$('#profBtn').onclick=openProfiles;
+$('#profSheet').addEventListener('click',async e=>{const t=e.target;
+  if(t===$('#profSheet')||t.closest('#pfClose')){$('#profSheet').hidden=true;return}
+  const sw=t.closest('[data-psw]');if(sw){if(sw.dataset.psw!==PROFILE)switchProfile(sw.dataset.psw);else $('#profSheet').hidden=true;return}
+  const pc=t.closest('[data-pc]');if(pc){pfColor=pc.dataset.pc;document.querySelectorAll('[data-pc]').forEach(b=>b.classList.toggle('on',b===pc));return}
+  const msg=m=>$('#pfMsg').innerHTML=m;
+  if(!server&&(t.closest('#pfAdd')||t.closest('#pfSave')||t.closest('#pfDel')))return msg('<span class="warn">Changing profiles needs a connection to your server.</span>');
+  if(t.closest('#pfAdd')){const name=$('#pfNew').value.trim();if(!name)return $('#pfNew').focus();try{const j=await api('api/profiles',{op:'create',name});switchProfile(j.profile.id)}catch(err){msg(`<span class="warn">${esc(err.message)}</span>`)}return}
+  if(t.closest('#pfSave')){try{const j=await api('api/profiles',{op:'rename',id:PROFILE,name:$('#pfName').value.trim(),color:pfColor||undefined});profiles=j.profiles;persist();renderProfileChip();renderProfileSheet();msg('Saved.')}catch(err){msg(`<span class="warn">${esc(err.message)}</span>`)}return}
+  const del=t.closest('#pfDel');if(del){if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again: delete this box and everything in it';return}
+    try{const j=await api('api/profiles',{op:'delete',id:PROFILE});try{localStorage.removeItem(LS)}catch(e){}switchProfile(j.profiles[0].id)}catch(err){msg(`<span class="warn">${esc(err.message)}</span>`)}}
+});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#profSheet').hidden)$('#profSheet').hidden=true});
+
 // ---------- routing ----------
 function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  const tab={recipe:'recipes',scan:'pantry',item:'pantry',edit:location.hash.includes('edit')&&editing&&editing.back==='#add'?'add':'recipes'}[v]||v;
+  const tab={recipe:'recipes',add:'recipes',scan:'pantry',item:'pantry',edit:'recipes'}[v]||v;
   document.querySelectorAll('nav a').forEach(a=>{a.classList.toggle('on',a.dataset.tab===tab);a.toggleAttribute('aria-current',a.dataset.tab===tab)})}
 function route(){const h=location.hash.slice(1);
   if(h==='edit'){if(editing)return show('edit');location.hash='#recipes';return}
@@ -898,10 +1056,13 @@ function route(){const h=location.hash.slice(1);
   if(h==='scan'){if(pScan)return show('scan');location.hash='#pantry';return}
   if(h==='item'){if(pEdit)return show('item');location.hash='#pantry';return}
   pScan=null;pEdit=null;
-  const v=['recipes','add','pantry','list','settings'].includes(h)?h:'recipes';show(v);render();if(v!=='recipes')scrollTo(0,0)}
+  const v=['recipes','add','plan','pantry','list','settings'].includes(h)?h:'recipes';show(v);render();if(v!=='recipes')scrollTo(0,0)}
 addEventListener('hashchange',route);
 function render(){
-  renderFilters();renderList();renderShop();renderPantry();
+  renderFilters();renderList();renderShop();renderPantry();renderProfileChip();
+  if(!planAdd||!document.activeElement?.closest?.('#planBody'))renderPlan();
+  if(document.activeElement!==$('#wkStart'))$('#wkStart').value=settings.weekStart==='mon'?'mon':'sun';
+  if(!$('#mcSel')&&!document.activeElement?.closest?.('#mcCard'))renderMealSettings();
   if(location.hash.startsWith('#r-')&&!cookForm&&document.activeElement?.closest?.('#detail')==null)renderDetail(location.hash.slice(3));
   $('#ncOff').hidden=!!nc.files;$('#ncOn').hidden=!nc.files;if(settings.recipeFolder&&document.activeElement!==$('#ncFolder')&&$('#ncFolder').value==='/Recipes')$('#ncFolder').value=settings.recipeFolder;
   if(document.activeElement!==$('#staples'))$('#staples').value=(settings.staples||['water','salt','black pepper','salt and pepper','ice']).join(', ');

@@ -121,7 +121,7 @@ def make(store):
                            "<d:displayname>Personal</d:displayname><cal:supported-calendar-component-set><cal:comp name=\"VEVENT\"/></cal:supported-calendar-component-set></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
                 for slug, l in store.lists.items():
                     out.append(f"<d:response><d:href>/remote.php/dav/calendars/sam/{slug}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>"
-                               f"<d:displayname>{l['name']}</d:displayname><cal:supported-calendar-component-set><cal:comp name=\"VTODO\"/></cal:supported-calendar-component-set></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+                               f"<d:displayname>{l['name']}</d:displayname><cal:supported-calendar-component-set><cal:comp name=\"{l.get('comp', 'VTODO')}\"/></cal:supported-calendar-component-set></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
                 return self.reply(207, self._ms(out))
             return self.reply(404, "")
 
@@ -147,7 +147,8 @@ def make(store):
             if slug in store.lists:
                 return self.reply(405, "")
             name = re.search(r"<d:displayname>(.*?)</d:displayname>", b).group(1)
-            store.lists[slug] = {"name": name, "items": {}}
+            comp = re.search(r'comp name="(\w+)"', b).group(1)
+            store.lists[slug] = {"name": name, "items": {}, "comp": comp}
             return self.reply(201, "")
 
         def do_REPORT(self):

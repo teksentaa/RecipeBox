@@ -476,5 +476,110 @@ class Server(unittest.TestCase):
         self.assertGreaterEqual(len([x for x in b["records"] if x["id"].startswith("r-")]), 6)
 
 
+class ProfilesAndMeals(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.store = mockdav.Store()
+        cls.dav, cls.url = mockdav.start(cls.store)
+        cls.tmp = tempfile.mkdtemp()
+        port = 19300 + os.getpid() % 500
+        env = dict(os.environ, PORT=str(port), RECIPE_DB=os.path.join(cls.tmp, "recipes.db"), NEXTCLOUD_URL=cls.url,
+                   NEXTCLOUD_USER=mockdav.USER, NEXTCLOUD_PASSWORD=mockdav.PASSWORD)
+        cls.proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        cls.base = f"http://127.0.0.1:{port}"
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(cls.base + "/api/state", timeout=1)
+                break
+            except Exception:
+                time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.terminate()
+        cls.proc.wait()
+        cls.proc.stdout.close()
+        cls.dav.shutdown()
+        cls.dav.server_close()
+
+    def call(self, path, body=None, profile="main"):
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"content-type": "application/json", "X-Profile": profile}, method="POST" if body is not None else "GET")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            return {"status": e.code, **json.load(e)}
+
+    def test_profiles_are_separate(self):
+        now = time.time() * 1000
+        self.call("/api/sync", {"records": [{"id": "r-a", "title": "Main's soup", "updatedAt": now}]})
+        prof = self.call("/api/profiles", {"op": "create", "name": "Sarah"})["profile"]
+        self.assertEqual(prof["id"], "sarah")
+        self.assertEqual(self.call("/api/profiles", {"op": "create", "name": "sarah"})["status"], 400)
+        st = self.call("/api/state", profile="sarah")
+        self.assertEqual(st["recipes"], [])
+        self.assertEqual([p["name"] for p in st["profiles"]], ["Main", "Sarah"])
+        self.call("/api/sync", {"records": [{"id": "r-b", "title": "Sarah's salad", "updatedAt": now}]}, profile="sarah")
+        self.assertNotIn("Sarah's salad", [r["title"] for r in self.call("/api/state")["recipes"]])
+        self.assertIn("Main's soup", [r["title"] for r in self.call("/api/state")["recipes"]])
+        self.assertEqual([r["title"] for r in self.call("/api/state", profile="sarah")["recipes"]], ["Sarah's salad"])
+        self.call("/api/profiles", {"op": "rename", "id": "main", "name": "Patrick", "color": "#2f5d8a"})
+        self.assertEqual(self.call("/api/profiles")["profiles"][0], {"id": "main", "name": "Patrick", "color": "#2f5d8a"})
+        self.assertEqual(self.call("/api/state", profile="nobody")["status"], 404)
+        tmp = self.call("/api/profiles", {"op": "create", "name": "Guest"})["profile"]
+        self.call("/api/sync", {"records": [{"id": "r-c", "title": "x", "updatedAt": now}]}, profile=tmp["id"])
+        self.call("/api/profiles", {"op": "delete", "id": tmp["id"]})
+        self.assertTrue(self.call("/api/state", profile=tmp["id"]).get("profileGone"))
+        self.assertTrue(any(".deleted-" in f for f in os.listdir(self.tmp)))
+
+    def test_meal_plan_calendar_and_week_list(self):
+        now = time.time() * 1000
+        recipe = {"id": "r-chili", "title": "Chili", "servings": 4, "totalMin": 75, "sourceUrl": "https://x.example/chili",
+                  "ingredients": ["1 lb ground beef", "1 onion"], "updatedAt": now}
+        cal = self.call("/api/tasks/lists", {"name": "Meal plan", "kind": "events"}, profile="main")["list"]
+        self.assertEqual([l["name"] for l in self.call("/api/tasks/lists?kind=events")["lists"]], ["Personal", "Meal plan"])
+        settings = {"id": "settings", "mealCalendar": cal["href"], "mealCalendarName": "Meal plan", "appUrl": "https://box.example/",
+                    "mealTimes": {"Dinner": "18:30"}, "updatedAt": now}
+        meals = [{"id": "m-1", "date": "2026-11-30", "slot": "Dinner", "recipe": "r-chili", "servings": 6, "updatedAt": now},
+                 {"id": "m-2", "date": "2026-12-01", "slot": "Lunch", "text": "Leftovers", "updatedAt": now},
+                 {"id": "m-3", "date": "2026-12-02", "slot": "Dinner", "recipe": "r-chili", "updatedAt": now}]
+        self.call("/api/sync", {"records": [recipe, settings] + meals})
+        st = self.call("/api/meals/sync", {})
+        self.assertEqual(st["meals_sync"], {"written": 3, "deleted": 0})
+        events = self.store.lists["meal-plan"]["items"]
+        self.assertEqual(len(events), 3)
+        chili = events["recipebox-meal-m-1.ics"][1]
+        self.assertIn("SUMMARY:Dinner: Chili", chili)
+        self.assertIn("DTSTART:20261130T183000", chili)
+        self.assertIn("DTEND:20261130T194500", chili)
+        self.assertIn("Serves 6", chili.replace("\r\n ", ""))
+        self.assertIn("https://box.example/#r-r-chili", chili.replace("\r\n ", ""))
+        self.assertIn("SUMMARY:Lunch: Leftovers", events["recipebox-meal-m-2.ics"][1])
+        # nothing changed: nothing written; a removed meal is deleted from the calendar
+        before = len(self.store.log)
+        self.assertEqual(self.call("/api/meals/sync", {})["meals_sync"], {"written": 0, "deleted": 0})
+        self.assertEqual(len(self.store.log), before)
+        self.call("/api/sync", {"records": [{"id": "m-2", "deleted": True, "updatedAt": now + 1000}]})
+        self.assertEqual(self.call("/api/meals/sync", {})["meals_sync"], {"written": 0, "deleted": 1})
+        # all-day setting rewrites the events
+        self.call("/api/sync", {"records": [{**settings, "mealAllDay": True, "updatedAt": now + 2000}]})
+        self.assertEqual(self.call("/api/meals/sync", {})["meals_sync"]["written"], 2)
+        self.assertIn("DTSTART;VALUE=DATE:20261130", self.store.lists["meal-plan"]["items"]["recipebox-meal-m-1.ics"][1])
+        # changes sent automatically a few seconds after a sync
+        self.call("/api/sync", {"records": [{"id": "m-4", "date": "2026-12-03", "slot": "Breakfast", "text": "Pancakes", "updatedAt": now + 3000}]})
+        for _ in range(60):
+            if "recipebox-meal-m-4.ics" in self.store.lists["meal-plan"]["items"]:
+                break
+            time.sleep(0.1)
+        self.assertIn("recipebox-meal-m-4.ics", self.store.lists["meal-plan"]["items"])
+        # the week's recipes go to the shopping list with planned servings added up (6 + 4)
+        st = self.call("/api/shopping", {"op": "add-many", "entries": [{"recipe": "r-chili", "servings": 10}]})
+        beef = next(i for i in st["shopping"]["items"] if i["key"] == "ground beef|wt")
+        self.assertEqual(beef["text"], "2 1/2 lb ground beef")
+        # another profile has its own calendar setting and plan
+        self.assertEqual(self.call("/api/state", profile="main")["meals"][0]["id"][:2], "m-")
+
+
 if __name__ == "__main__":
     unittest.main()

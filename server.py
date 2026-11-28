@@ -16,6 +16,7 @@ Environment (set in /etc/recipe-box.env):
   CALDAV_URL            optional: another CalDAV server's home URL for the grocery list
   CALDAV_USER / CALDAV_PASSWORD   optional, when CALDAV_URL needs a different login
 """
+import hashlib
 import json
 import os
 import re
@@ -67,10 +68,97 @@ def make_clients():
 FILES, TASKS = make_clients()
 
 
+# ---------------------------------------------------------------- profiles
+# Each profile is a separate box with its own database: recipes, pantry, shopping list, meal plan and
+# settings. The first profile ("main") uses the original database, so existing data stays where it is.
+# Photos and the barcode cache are shared (photo ids are random, so profiles never collide).
+
+DATA_DIR = os.path.dirname(os.path.abspath(DB_PATH))
+PROFILES_FILE = os.environ.get("RECIPE_PROFILES", os.path.join(DATA_DIR, "profiles.json"))
+PROFILE_ID = re.compile(r"^[a-z0-9]{3,24}$")
+COLORS = ["#9c3b22", "#4d6b35", "#2f5d8a", "#8a4fa0", "#b07a12", "#3a7d7c", "#a0405f", "#5b5b5b"]
+_ctx = threading.local()
+_profiles_lock = threading.Lock()
+
+
+def load_profiles():
+    try:
+        with open(PROFILES_FILE) as f:
+            data = json.load(f)
+        if isinstance(data, list) and data:
+            return data
+    except (OSError, ValueError):
+        pass
+    return [{"id": "main", "name": "Main", "color": COLORS[0]}]
+
+
+def save_profiles(data):
+    tmp = PROFILES_FILE + ".part"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=1)
+    os.replace(tmp, PROFILES_FILE)
+
+
+def db_for(pid):
+    pid = (pid or "main").strip().lower()
+    if pid == "main":
+        return DB_PATH
+    if not PROFILE_ID.match(pid) or not any(p["id"] == pid for p in load_profiles()):
+        return None
+    return os.path.join(DATA_DIR, f"profile-{pid}.db")
+
+
+def current_db():
+    return getattr(_ctx, "db", None) or DB_PATH
+
+
+def profile_op(body):
+    with _profiles_lock:
+        data = load_profiles()
+        op = body.get("op")
+        name = re.sub(r"\s+", " ", str(body.get("name") or "")).strip()[:30]
+        color = body.get("color") if body.get("color") in COLORS else None
+        if op == "create":
+            if not name:
+                raise ValueError("Give the profile a name")
+            if any(p["name"].lower() == name.lower() for p in data):
+                raise ValueError("There's already a profile with that name")
+            base = re.sub(r"[^a-z0-9]", "", name.lower())[:16] or "box"
+            pid = base if len(base) >= 3 and base != "main" else base + secrets.token_hex(2)
+            while any(p["id"] == pid for p in data) or pid == "main":
+                pid = base[:12] + secrets.token_hex(2)
+            prof = {"id": pid, "name": name, "color": color or COLORS[len(data) % len(COLORS)]}
+            data.append(prof)
+            save_profiles(data)
+            return prof
+        prof = next((p for p in data if p["id"] == body.get("id")), None)
+        if not prof:
+            raise ValueError("Profile not found")
+        if op == "rename":
+            if name:
+                prof["name"] = name
+            if color:
+                prof["color"] = color
+            save_profiles(data)
+            return prof
+        if op == "delete":
+            if len(data) == 1:
+                raise ValueError("You can't delete the only profile")
+            path = DB_PATH if prof["id"] == "main" else os.path.join(DATA_DIR, f"profile-{prof['id']}.db")
+            data.remove(prof)
+            save_profiles(data)
+            if os.path.exists(path):  # kept, renamed, in case it was a mistake
+                for ext in ("", "-wal", "-shm"):
+                    if os.path.exists(path + ext):
+                        os.replace(path + ext, f"{path}.deleted-{time.strftime('%Y%m%d-%H%M%S')}{ext}")
+            return prof
+        raise ValueError("Unknown profile action")
+
+
 # ---------------------------------------------------------------- database
 
 def connect():
-    con = sqlite3.connect(DB_PATH, timeout=15)
+    con = sqlite3.connect(current_db(), timeout=15)
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, updated REAL NOT NULL, body TEXT NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, fetched REAL NOT NULL, body TEXT NOT NULL)")
@@ -132,7 +220,7 @@ def settings_of(con):
 
 
 def read_state(con):
-    recipes, settings, shopping, items = [], None, None, []
+    recipes, settings, shopping, items, meals = [], None, None, [], []
     for (body,) in con.execute("SELECT body FROM records ORDER BY updated DESC"):
         rec = json.loads(body)
         if rec.get("id") == "settings":
@@ -141,11 +229,16 @@ def read_state(con):
             shopping = rec
         elif str(rec.get("id")).startswith("k-"):
             items.append(rec)
+        elif str(rec.get("id")).startswith("m-"):
+            meals.append(rec)
         else:
             recipes.append(rec)
     job = _job["job"]
+    if job and getattr(job, "profile", None) != current_db():
+        job = None
     return {
-        "recipes": recipes, "settings": settings, "shopping": shopping, "pantry": items, "time": time.time() * 1000,
+        "recipes": recipes, "settings": settings, "shopping": shopping, "pantry": items, "meals": meals, "time": time.time() * 1000,
+        "profiles": load_profiles(), "mealSync": _meal_status.get(current_db()),
         "reader": pantry.status(),
         "nextcloud": {"files": FILES.files_ready, "tasks": TASKS.tasks_ready, "url": FILES.base,
                       "server": "custom" if env("CALDAV_URL") else "nextcloud"},
@@ -184,11 +277,12 @@ def merge_shopping(server, client):
 
 def merge(con, records):
     """Newest updatedAt wins, per record. Deleted recipes stay as {id, deleted, updatedAt} markers."""
+    meals_changed = False
     for rec in records:
         if not isinstance(rec, dict):
             continue
         rid = str(rec.get("id", ""))
-        if not rid or len(rid) > 80 or not (rid in ("settings", "shopping") or rid.startswith(("r-", "k-"))):
+        if not rid or len(rid) > 80 or not (rid in ("settings", "shopping") or rid.startswith(("r-", "k-", "m-"))):
             continue
         try:
             updated = float(rec.get("updatedAt") or 0)
@@ -209,7 +303,11 @@ def merge(con, records):
         row = con.execute("SELECT updated FROM records WHERE id=?", (rid,)).fetchone()
         if row is None or updated > row[0]:
             con.execute("INSERT OR REPLACE INTO records (id, updated, body) VALUES (?, ?, ?)", (rid, updated, json.dumps(rec)))
+            if rid.startswith(("m-", "r-")) or rid == "settings":
+                meals_changed = True
     con.commit()
+    if meals_changed:
+        schedule_meal_sync()
 
 
 # ---------------------------------------------------------------- photos
@@ -260,7 +358,10 @@ def known_sets(con):
 
 
 def saver():
+    db = current_db()
+
     def save(fields, photos, origin):
+        _ctx.db = db
         ids = [save_photo(p) for p in photos if p]
         rec = new_recipe(fields, ids, origin)
         with _lock:
@@ -278,9 +379,12 @@ def start_job(kind, fn):
     if j and j.running:
         raise RuntimeError("Another import is still running")
     job = indexer.Job(kind)
+    job.profile = current_db()
     _job["job"] = job
+    db = current_db()
 
     def run():
+        _ctx.db = db
         try:
             fn(job)
         except Exception as e:
@@ -314,6 +418,19 @@ def shopping_op(body):
                     shop["recipes"].append({"id": rid, "servings": servings or r.get("servings")})
                 keys = groceries.recipe_keys(r)
                 shop["done"] = [k for k in shop.get("done") or [] if k not in keys]
+            elif op == "add-many":
+                for want in body.get("entries") or []:
+                    r = next((x for x in recipes if x.get("id") == want.get("recipe") and not x.get("deleted")), None)
+                    if not r:
+                        continue
+                    entry = next((e for e in shop["recipes"] if e.get("id") == r["id"]), None)
+                    sv = want.get("servings") or r.get("servings")
+                    if entry:
+                        entry["servings"] = sv
+                    else:
+                        shop["recipes"].append({"id": r["id"], "servings": sv})
+                    keys = groceries.recipe_keys(r)
+                    shop["done"] = [k for k in shop.get("done") or [] if k not in keys]
             elif op == "remove":
                 shop["recipes"] = [e for e in shop["recipes"] if e.get("id") != body.get("recipe")]
             elif op == "extra":
@@ -396,6 +513,117 @@ def tasks_sync():
     return stats
 
 
+# ---------------------------------------------------------------- meal plan -> calendar
+
+SLOTS = ["Breakfast", "Lunch", "Dinner", "Snack"]
+DEFAULT_TIMES = {"Breakfast": "08:00", "Lunch": "12:00", "Dinner": "18:00", "Snack": "15:00"}
+_meal_timers, _meal_status, _meal_lock = {}, {}, threading.Lock()
+
+
+def meal_event(meal, recipe, settings):
+    slot = meal.get("slot") if meal.get("slot") in SLOTS else "Dinner"
+    title = (recipe or {}).get("title") or meal.get("text") or "Meal"
+    servings = meal.get("servings") or (recipe or {}).get("servings")
+    desc = []
+    if servings:
+        desc.append(f"Serves {servings}")
+    if meal.get("note"):
+        desc.append(meal["note"])
+    if recipe:
+        ing = [l for l in recipe.get("ingredients") or [] if isinstance(l, str)]
+        if ing:
+            desc.append("Ingredients:\n" + "\n".join(("" if l.strip().endswith(":") else "- ") + l for l in ing[:60]))
+        if recipe.get("sourceUrl"):
+            desc.append(f"Recipe: {recipe['sourceUrl']}")
+    app = (settings.get("appUrl") or "").split("#")[0]
+    link = f"{app}#r-{recipe['id']}" if app and recipe else ""
+    if link:
+        desc.append(f"Open in Recipe Box: {link}")
+    times = {**DEFAULT_TIMES, **(settings.get("mealTimes") or {})}
+    t = None if settings.get("mealAllDay") else times.get(slot)
+    if t and not re.fullmatch(r"\d{1,2}:\d{2}", t):
+        t = None
+    minutes = ((recipe or {}).get("totalMin") or 45) if slot == "Dinner" else 30
+    summary = f"{slot}: {title}"
+    args = (summary, meal["date"], t, min(max(minutes, 15), 240), "\n\n".join(desc), link)
+    return args, hashlib.sha1(json.dumps(args).encode()).hexdigest()
+
+
+def meal_sync(db):
+    """Sends this profile's meal plan to its calendar: new and changed meals are written, removed meals
+    deleted. Only events this app made (UID recipebox-meal-...) are touched."""
+    _ctx.db = db
+    with _lock:
+        con = connect()
+        try:
+            settings = settings_of(con)
+            rows = [json.loads(b) for (b,) in con.execute("SELECT body FROM records WHERE id LIKE 'm-%' OR id LIKE 'r-%'")]
+            con.execute("CREATE TABLE IF NOT EXISTS pushed (uid TEXT PRIMARY KEY, hash TEXT NOT NULL, href TEXT)")
+            pushed = {u: (h, href) for u, h, href in con.execute("SELECT uid, hash, href FROM pushed")}
+        finally:
+            con.close()
+    cal = settings.get("mealCalendar")
+    if not cal or not TASKS.tasks_ready:
+        return None
+    cal_url = TASKS.absolute(cal)
+    recipes = {r["id"]: r for r in rows if r["id"].startswith("r-") and not r.get("deleted")}
+    meals = [m for m in rows if m["id"].startswith("m-") and not m.get("deleted") and re.fullmatch(r"\d{4}-\d\d-\d\d", str(m.get("date", "")))]
+    remote = {o["uid"]: o for o in TASKS.list_objects(cal_url, "VEVENT")}
+    stats = {"written": 0, "deleted": 0}
+    done = {}
+    for m in meals:
+        uid = "recipebox-meal-" + re.sub(r"[^a-zA-Z0-9-]", "", m["id"])
+        args, h = meal_event(m, recipes.get(m.get("recipe")), settings)
+        old = pushed.get(uid)
+        if uid in remote and old and old[0] == h:
+            done[uid] = (h, remote[uid]["href"])
+            continue
+        href = remote[uid]["href"] if uid in remote else urllib.parse.urlparse(cal_url).path.rstrip("/") + f"/{uid}.ics"
+        etag = TASKS.put_todo(cal_url, href, nextcloud.build_vevent(uid, *args, categories=["Meal plan"]), new=uid not in remote)
+        if etag is not None:
+            stats["written"] += 1
+            done[uid] = (h, href)
+    wanted = set(done) | {"recipebox-meal-" + re.sub(r"[^a-zA-Z0-9-]", "", m["id"]) for m in meals}
+    for uid, o in remote.items():
+        if uid.startswith("recipebox-meal-") and uid not in wanted:
+            TASKS.delete_todo(o["href"])
+            stats["deleted"] += 1
+    with _lock:
+        con = connect()
+        try:
+            con.execute("DELETE FROM pushed")
+            con.executemany("INSERT INTO pushed (uid, hash, href) VALUES (?, ?, ?)", [(u, h, href) for u, (h, href) in done.items()])
+            con.commit()
+        finally:
+            con.close()
+    _meal_status[db] = {"at": time.time() * 1000, "error": "", **stats}
+    return stats
+
+
+def schedule_meal_sync(delay=3.0):
+    """After a device syncs meal changes, send them to the calendar a moment later (batched)."""
+    db = current_db()
+    if not TASKS.tasks_ready:
+        return
+
+    def run():
+        with _meal_lock:
+            _meal_timers.pop(db, None)
+        try:
+            meal_sync(db)
+        except Exception as e:
+            _meal_status[db] = {"at": time.time() * 1000, "error": str(e)[:200]}
+
+    with _meal_lock:
+        t = _meal_timers.pop(db, None)
+        if t:
+            t.cancel()
+        t = threading.Timer(delay, run)
+        t.daemon = True
+        _meal_timers[db] = t
+        t.start()
+
+
 def annotate(items):
     """Adds where each item would go and how many are already on hand."""
     with _lock:
@@ -460,12 +688,34 @@ class Handler(SimpleHTTPRequestHandler):
             st.update(extra)
         return self.send_json(st)
 
-    def do_GET(self):
+    def use_profile(self):
+        """Every request works in one profile's box, named by the X-Profile header (or ?profile=)."""
         url = urllib.parse.urlparse(self.path)
+        pid = self.headers.get("X-Profile") or (urllib.parse.parse_qs(url.query).get("profile") or ["main"])[0]
+        db = db_for(pid)
+        _ctx.db = db
+        return db is not None or not url.path.startswith("/api/") or url.path.startswith(("/api/photos/", "/api/profiles"))
+
+    def do_GET(self):
+        if not self.use_profile():
+            return self.send_json({"error": "This profile no longer exists", "profileGone": True}, 404)
+        return self._get()
+
+    def do_POST(self):
+        if not self.use_profile():
+            return self.send_json({"error": "This profile no longer exists", "profileGone": True}, 404)
+        return self._post()
+
+    def _get(self):
+        url = urllib.parse.urlparse(self.path)
+        if url.path == "/api/profiles":
+            return self.send_json({"profiles": load_profiles(), "colors": COLORS})
         if url.path == "/api/state":
             return self.state()
         if url.path == "/api/job":
             j = _job["job"]
+            if j and getattr(j, "profile", None) != current_db():
+                j = None
             return self.send_json({"job": j.as_dict() if j else None})
         if url.path == "/api/pantry/match":
             rid = (urllib.parse.parse_qs(url.query).get("recipe") or [""])[0]
@@ -484,8 +734,9 @@ class Handler(SimpleHTTPRequestHandler):
                 out.append(look(groceries.key_name(pr["name"])) if pr and pr["name"] else 0)
             return self.send_json({"have": out})
         if url.path == "/api/tasks/lists":
+            comp = "VEVENT" if (urllib.parse.parse_qs(url.query).get("kind") or [""])[0] == "events" else "VTODO"
             try:
-                return self.send_json({"lists": TASKS.task_lists()})
+                return self.send_json({"lists": TASKS.task_lists(comp)})
             except nextcloud.DavError as e:
                 return self.send_json({"error": str(e)}, 502)
         if url.path == "/api/nextcloud/folders":
@@ -541,7 +792,7 @@ class Handler(SimpleHTTPRequestHandler):
         save_photo(data, pid)
         return self.send_json({"ok": True, "id": pid})
 
-    def do_POST(self):
+    def _post(self):
         url = urllib.parse.urlparse(self.path)
         try:
             body = self.read_json()
@@ -665,8 +916,19 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.state({"tasksError": str(e)})
 
             if p == "/api/tasks/lists":
-                lst = TASKS.create_list(str(body.get("name") or "Grocery")[:60])
+                events = body.get("kind") == "events"
+                lst = TASKS.create_list(str(body.get("name") or ("Meal plan" if events else "Grocery"))[:60], "VEVENT" if events else "VTODO")
                 return self.send_json({"list": lst})
+
+            if p == "/api/profiles":
+                prof = profile_op(body)
+                return self.send_json({"profile": prof, "profiles": load_profiles()})
+
+            if p == "/api/meals/sync":
+                try:
+                    return self.state({"meals_sync": meal_sync(current_db())})
+                except nextcloud.DavError as e:
+                    return self.state({"mealError": str(e)})
         except RuntimeError as e:
             return self.send_json({"error": str(e)}, 409)
         except ValueError as e:
